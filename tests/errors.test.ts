@@ -1,0 +1,16 @@
+import { expect, test } from "vitest";
+import { toKoreanError } from "@/lib/errors";
+
+test.each([
+  ["BAD_JOIN_CODE", "참여 코드가 맞지 않아요."],
+  ["NO_TASTE", "취향을 1개 이상 골라주세요."],
+  ["BAD_LOGIN_ID", "아이디는 영문 소문자와 숫자 4~20자로 입력해주세요."],
+  ["Invalid login credentials", "아이디 또는 비밀번호가 맞지 않아요."],
+  ["User already registered", "이미 사용 중인 아이디예요."],
+  ["Password should be at least 6 characters.", "비밀번호는 6자 이상으로 입력해주세요."],
+  ["Request rate limit reached", "요청이 많아요. 잠시 후 다시 시도해주세요."],
+  ["Failed to fetch", "인터넷 연결을 확인해주세요."],
+  ["anything else", "문제가 생겼어요. 잠시 후 다시 시도해주세요."],
+])("%s → %s", (message, expected) => {
+  expect(toKoreanError(message)).toBe(expected);
+});
