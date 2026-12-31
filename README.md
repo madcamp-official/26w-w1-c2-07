@@ -22,7 +22,7 @@
 - **주제:** 취향(취미, 음식)이 맞는 캠프 참가자를 3~6명 그룹으로 묶어주는 웹 서비스
 - **목적:** 서로를 잘 모르는 약 60명의 참가자가 부담 없이 첫 만남을 갖도록 돕는다. 매칭된 그룹이 **한 끼를 같이 먹는 등 실제로 만나는 것**을 성공으로 본다.
 - **핵심 기능:**
-  - **프로필 작성 (필수):** 이름, 학번, 나이, 분반, MBTI, 취향(취미, 음식) 입력
+  - **프로필 작성 (필수):** 이름, 나이, 분반, MBTI, 취향(취미, 음식) 입력. 한 번 저장하면 다음 로그인부터 다시 입력하지 않음
   - **그룹 매칭 (필수):** 취향이 1가지 이상 겹치는 사람끼리 매칭해 그룹 채팅방 생성
   - **그룹 채팅 (필수):** 겹치는 취향을 매칭 이유로 표시하고, 그룹원끼리 대화하며 약속 잡기
   - **놀거리·먹을거리 추천 (선택):** 그룹의 공통 취향에 맞는 주변 장소 추천
@@ -46,7 +46,7 @@
 
 ### 개인정보 원칙
 
-- 학번과 나이는 본인에게만 보인다.
+- 학번은 받지 않는다. 나이는 본인에게만 보인다.
 - 이름, 분반, MBTI는 같은 방에 있는 사람에게만 보인다.
 - 캠프 참가자만 이용할 수 있도록 최초 프로필 저장 때 참여 코드를 확인한다.
 - 채팅은 해당 그룹원만 읽고 쓸 수 있다.
@@ -104,13 +104,13 @@
 | 입력 항목 | 규칙 | 공개 범위 |
 |---|---|---|
 | 이름 | 필수, 1~20자 | 같은 방 사람 |
-| 학번 | 필수 | 본인 |
 | 나이 | 필수, 15~100 | 본인 |
 | 분반 | 필수, 1~10 | 같은 방 사람 |
 | MBTI | 16개 유형 또는 "모름" | 같은 방 사람 |
 | 취향 | 취미 8개, 음식 8개 중 1개 이상. 직접 입력은 받지 않음 | 매칭된 취향만 같은 방 사람에게 표시 |
 | 참여 코드 | 최초 저장 때만 필수 | 저장된 코드는 앱에서 볼 수 없음 |
 
+- 저장한 프로필은 계정에 남아, 다음에 로그인하거나 다른 기기를 써도 다시 입력하지 않는다.
 - 저장한 뒤에는 참여 코드 없이 수정할 수 있다.
 - 대기 중인 취향을 프로필에서 빼면 매칭 신청도 취소된다.
 - 이미 들어간 채팅방은 취향을 빼도 유지된다.
@@ -239,7 +239,6 @@ erDiagram
   }
   profile_private {
     uuid user_id PK, FK
-    text student_no
     int age
   }
   tastes {
@@ -283,7 +282,7 @@ erDiagram
 |---|---|
 | `camp_settings` | 참여 코드. 사용자는 조회 불가 |
 | `profiles` | 이름, 분반, MBTI. 본인과 같은 방 사람만 조회 |
-| `profile_private` | 학번, 나이. 본인만 조회 |
+| `profile_private` | 나이. 본인만 조회 |
 | `tastes` | 취향 목록(취미, 음식) |
 | `profile_tastes` | 내가 고른 취향과 매칭 대기 여부 |
 | `rooms` | 취향별 채팅방 |
@@ -308,7 +307,6 @@ create table profiles (
 -- 본인만 볼 수 있는 정보
 create table profile_private (
   user_id    uuid primary key references profiles(id) on delete cascade,
-  student_no text not null,
   age        int  not null check (age between 15 and 100)
 );
 
@@ -352,7 +350,8 @@ create index on messages (room_id, id);
 
 ### 설계 규칙
 
-- **학번과 나이는 별도 테이블에 둔다.** 같은 방 사람에게 이름을 보여주면서 학번과 나이는 숨기기 위해서다.
+- **나이는 별도 테이블에 둔다.** 같은 방 사람에게 이름을 보여주면서 나이는 숨기기 위해서다.
+- **프로필은 JSON으로 주고받고, 저장은 컬럼으로 나눠서 한다.** 값의 범위를 DB가 검사하고 취향으로 매칭할 수 있게 하기 위해서다.
 - **대기 여부는 `profile_tastes.requested_at`으로 구분한다.** 값이 있으면 대기 중이고, 매칭되거나 취소하면 `null`이 된다.
 - **방 하나에는 취향 하나만 연결한다.** 한 사람이 같은 취향의 방에 두 번 들어가지 않는 것과 최대 6명 제한은 `join_taste` 함수가 지킨다.
 - **시스템 메시지는 `messages.user_id`가 `null`이다.** 공통 취향 안내와 입장 알림에 쓴다.
@@ -363,6 +362,7 @@ create index on messages (room_id, id);
 | 함수 | 역할 | 결과 |
 |---|---|---|
 | `save_profile` | 참여 코드 확인(최초 1회), 프로필과 취향 저장 | 없음 |
+| `get_my_profile` | 저장된 내 프로필 조회 | 프로필 JSON, 없으면 `null` |
 | `my_taste_status` | 내 취향별 상태와 대기 인원 조회 | 취향 목록 |
 | `join_taste` | 매칭 신청, 방 참여 또는 생성 | 방 id, 대기면 `null` |
 | `cancel_taste` | 대기 취소 | 없음 |
@@ -400,7 +400,7 @@ create index on messages (room_id, id);
 | 취미 (`hobby`) | 운동, 게임, 음악, 영화·드라마, 보드게임, 사진, 독서, 산책·여행 |
 | 음식 (`food`) | 한식, 중식, 일식, 양식, 고기, 매운 음식, 카페·디저트, 야식 |
 
-전체 SQL은 `supabase/migrations/0001_init.sql`, 초기 데이터는 `supabase/seed.sql`에 있다.
+전체 SQL은 `supabase/migrations/`의 파일을 번호 순서대로 적용한 결과이며, 초기 데이터는 `supabase/seed.sql`에 있다.
 
 ---
 
@@ -410,13 +410,20 @@ create index on messages (room_id, id);
 
 | Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
 |---|---|---|---|---|---|
-| POST | `/rpc/save_profile` | 프로필 저장·수정 | `p_join_code, p_name, p_student_no, p_age, p_class_no, p_mbti, p_taste_ids` | 없음 | 필요 |
+| POST | `/rpc/save_profile` | 프로필 저장·수정 | `p_join_code, p_profile`(프로필 JSON) | 없음 | 필요 |
+| POST | `/rpc/get_my_profile` | 내 프로필 조회 | 없음 | 프로필 JSON, 없으면 `null` | 필요 |
 | POST | `/rpc/my_taste_status` | 내 취향별 매칭 상태 | 없음 | `[{taste_id, name, category, state, waiting_count, room_id}]` | 필요 |
 | POST | `/rpc/join_taste` | 매칭 신청 | `p_taste_id` | 방 id, 대기면 `null` | 필요 |
 | POST | `/rpc/cancel_taste` | 매칭 신청 취소 | `p_taste_id` | 없음 | 필요 |
 | GET | `/tastes` | 취향 목록 | 없음 | `[{id, category, name}]` | 필요 |
 | GET | `/messages?room_id=eq.{id}` | 메시지 조회 | 없음 | `[{id, room_id, user_id, body, created_at}]` | 그룹원 |
 | POST | `/messages` | 메시지 전송 | `room_id, body` | 없음 | 그룹원 |
+
+프로필 JSON은 저장할 때와 조회할 때 모양이 같다. MBTI를 모르면 `null`이다.
+
+```json
+{ "name": "홍길동", "age": 20, "class_no": 1, "mbti": "ENFP", "taste_ids": [1, 9] }
+```
 
 새 메시지와 방 생성은 Supabase Realtime으로 받는다.
 
