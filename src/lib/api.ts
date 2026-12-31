@@ -1,7 +1,7 @@
 import { clearJoinCode, keepJoinCode } from "./join-code";
 import { toLoginEmail } from "./login-id";
 import { supabase } from "./supabase";
-import type { ProfileInput, Taste } from "./types";
+import type { ProfileInput, Taste, TasteStatus } from "./types";
 
 // 이 파일의 함수는 실패하면 Error를 던진다.
 // Supabase가 돌려주는 DB 오류는 Error가 아닌 일반 객체라서 감싸서 던진다.
@@ -59,4 +59,39 @@ export async function saveProfile(input: ProfileInput, joinCode: string | null):
   const { error } = await supabase.rpc("save_profile", { p_join_code: joinCode, p_profile: input });
   if (error) throw new Error(error.message);
   clearJoinCode();
+}
+
+export async function getTasteStatus(): Promise<TasteStatus[]> {
+  const { data, error } = await supabase.rpc("my_taste_status");
+  if (error) throw new Error(error.message);
+  return data as TasteStatus[];
+}
+
+// 방에 들어갔으면 방 id, 대기 상태면 null
+export async function joinTaste(tasteId: number): Promise<string | null> {
+  const { data, error } = await supabase.rpc("join_taste", { p_taste_id: tasteId });
+  if (error) throw new Error(error.message);
+  return data as string | null;
+}
+
+export async function cancelTaste(tasteId: number): Promise<void> {
+  const { error } = await supabase.rpc("cancel_taste", { p_taste_id: tasteId });
+  if (error) throw new Error(error.message);
+}
+
+let channelCount = 0;
+
+// 내 방에 누군가(나 포함) 들어오면 알려준다. 다른 방의 소식은 DB 권한(RLS)이 걸러낸다.
+// 연결되기 전에 놓친 소식이 있을 수 있어 연결된 직후에도 한 번 호출한다.
+// 반환값을 호출하면 구독이 해제된다.
+export function onMatched(callback: () => void): () => void {
+  const channel = supabase
+    .channel(`matched-${++channelCount}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_members" }, callback)
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") callback();
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }

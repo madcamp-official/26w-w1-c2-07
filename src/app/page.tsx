@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
+import { TasteList } from "@/components/TasteList";
 import { signOut } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 
@@ -17,10 +18,10 @@ export default function HomePage() {
             <header>
               <h1 className="text-2xl font-bold">{profile.name}님, 반가워요!</h1>
               <p className="mt-1 text-gray-600">
-                {profile.class_no}분반 · {profile.mbti ?? "MBTI 모름"} · 고른 취향 {profile.taste_ids.length}개
+                {profile.class_no}분반 · {profile.mbti ?? "MBTI 모름"}
               </p>
             </header>
-            <p>매칭 신청은 준비하고 있어요.</p>
+            <TasteList />
             <nav className="flex gap-3">
               <Link href="/profile" className="btn">
                 프로필 수정
