@@ -9,13 +9,13 @@ export type TasteStatus = {
   room_id: string | null;
 };
 
+// save_profile에 보내고 get_my_profile에서 받는 JSON과 같은 모양
 export type ProfileInput = {
   name: string;
-  studentNo: string;
   age: number;
-  classNo: number;
+  class_no: number;
   mbti: string | null;
-  tasteIds: number[];
+  taste_ids: number[];
 };
 
 export type Member = {

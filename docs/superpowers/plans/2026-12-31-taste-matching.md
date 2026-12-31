@@ -14,8 +14,10 @@
 
 - 방 인원은 최소 3명, 최대 6명. 3명 미만이면 방을 만들지 않는다.
 - 한 사람은 취향마다 방 하나에만 들어간다.
+- 로그인은 아이디와 비밀번호로 한다. 아이디는 영문 소문자와 숫자 4~20자이며, Supabase에는 `<아이디>@taste-matching.invalid` 형태의 이메일로 저장한다. 이 주소는 화면에 표시하지 않고, 나중에 바꾸지 않는다.
+- 참여 코드는 가입할 때 한 번만 받는다. 이후에는 브라우저에 저장된 로그인 정보로 자동 로그인한다.
 - MBTI는 매칭에 쓰지 않고 표시만 한다.
-- 학번과 나이는 본인에게만 보인다. 저장소가 공개이므로 실제 개인정보와 참여 코드를 커밋하지 않는다.
+- 학번은 받지 않는다. 나이는 본인에게만 보인다. 저장소가 공개이므로 실제 개인정보와 참여 코드를 커밋하지 않는다.
 - 환경 변수는 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 두 개뿐이다. Supabase secret key는 쓰지 않는다.
 - 화면 문구는 한국어, 기준 화면 너비는 375px이다.
 - 작업은 `feat/<이름>` 브랜치에서 하고 PR로 `main`에 합친다.
@@ -72,8 +74,8 @@ export type TasteStatus = {
   state: 'idle' | 'waiting' | 'matched'; waiting_count: number; room_id: string | null
 }
 export type ProfileInput = {
-  name: string; studentNo: string; age: number; classNo: number
-  mbti: string | null; tasteIds: number[]
+  name: string; age: number; class_no: number
+  mbti: string | null; taste_ids: number[]
 }
 export type Member = { id: string; name: string; class_no: number; mbti: string | null }
 export type Message = {
@@ -98,7 +100,9 @@ export type Room = { id: string; tasteName: string; members: Member[] }
 - Test: `tests/db.test.ts`
 
 **Interfaces:**
-- Produces: `save_profile`, `join_taste`, `cancel_taste`, `my_taste_status` (인자와 응답은 README의 API 문서와 같다)
+- 변경: 적용 후 `0002_profile_json.sql`에서 학번을 없애고 `save_profile(p_join_code, p_profile)`과 `get_my_profile()`을 JSON 방식으로 바꿨다. 아래 `0001` SQL은 최초 버전이다.
+- 추가: `0003_check_join_code.sql`의 `check_join_code(p_join_code)`는 로그인 전에도 호출할 수 있고 `true` 또는 `false`를 돌려준다.
+- Produces: `save_profile`, `get_my_profile`, `check_join_code`, `join_taste`, `cancel_taste`, `my_taste_status` (인자와 응답은 README의 API 문서와 같다)
 - 오류 메시지: `NOT_SIGNED_IN`, `BAD_JOIN_CODE`, `NO_TASTE`, `TASTE_NOT_IN_PROFILE`
 
 - [ ] **Step 1: 테스트 준비.** PGlite에 Supabase 환경을 흉내 낸 뒤 마이그레이션과 seed를 실행한다. 사용자는 `request.jwt.claim.sub` 설정과 `set role authenticated`로 바꾼다.
@@ -311,21 +315,26 @@ insert into tastes (category, name) values
 ### Task 3: 로그인과 프로필 (팀원 1, Day 3)
 
 **Files:**
-- Create: `src/lib/api.ts`, `src/lib/errors.ts`, `src/components/AuthGate.tsx`, `src/components/ProfileForm.tsx`, `src/app/login/page.tsx`, `src/app/profile/page.tsx`
+- Create: `src/lib/api.ts`, `src/lib/errors.ts`, `src/lib/login-id.ts`, `src/components/AuthGate.tsx`, `src/components/ProfileForm.tsx`, `src/app/login/page.tsx`, `src/app/profile/page.tsx`
 - Modify: `src/app/layout.tsx`
-- Test: `tests/errors.test.ts`
+- Test: `tests/errors.test.ts`, `tests/login-id.test.ts`
 
 **Interfaces:**
-- Consumes: Task 1의 타입, Task 2의 `save_profile`
+- Consumes: Task 1의 타입, Task 2의 `save_profile`과 `get_my_profile`
 - Produces:
 
 ```ts
 // api.ts (실패하면 Error를 던진다)
 getTastes(): Promise<Taste[]>
+signUp(loginId: string, password: string, joinCode: string): Promise<void>  // 참여 코드부터 확인
+signIn(loginId: string, password: string): Promise<void>
+signOut(): Promise<void>
 getMyProfile(): Promise<ProfileInput | null>
 saveProfile(input: ProfileInput, joinCode: string | null): Promise<void>
 // errors.ts
 toKoreanError(message: string): string
+// login-id.ts (형식이 틀리면 Error를 던진다)
+toLoginEmail(loginId: string): string  // 'hansung' → 'hansung@taste-matching.invalid'
 ```
 
 - [ ] **Step 1:** `toKoreanError` 테스트를 작성하고 실패를 확인한다.
@@ -333,15 +342,16 @@ toKoreanError(message: string): string
 ```ts
 expect(toKoreanError('BAD_JOIN_CODE')).toBe('참여 코드가 맞지 않아요.')
 expect(toKoreanError('NO_TASTE')).toBe('취향을 1개 이상 골라주세요.')
-expect(toKoreanError('Invalid login credentials')).toBe('이메일 또는 비밀번호가 맞지 않아요.')
+expect(toKoreanError('Invalid login credentials')).toBe('아이디 또는 비밀번호가 맞지 않아요.')
+expect(toKoreanError('User already registered')).toBe('이미 사용 중인 아이디예요.')
 expect(toKoreanError('anything else')).toBe('문제가 생겼어요. 잠시 후 다시 시도해주세요.')
 ```
 
 - [ ] **Step 2:** `errors.ts`를 구현하고 통과를 확인한다.
-- [ ] **Step 3:** `api.ts`의 함수 세 개를 구현한다.
+- [ ] **Step 3:** `toLoginEmail`을 테스트부터 작성해 구현하고, `api.ts`의 함수를 구현한다. 가입 때 확인한 참여 코드는 최초 `saveProfile`에도 보내야 하므로 프로필 저장 전까지 `sessionStorage`에 보관하고 저장 후 지운다. 값이 없으면 프로필 화면에서 다시 받는다.
 - [ ] **Step 4:** `AuthGate`를 구현한다. 로그인하지 않았으면 `/login`으로, 프로필이 없으면 `/profile`로 보낸다. 확인하는 동안 화면 내용을 보여주지 않는다.
 - [ ] **Step 5:** 로그인과 프로필 화면을 만든다. MBTI는 16개와 "모름"(`null`) 중에서 고른다. 분반은 1~10, 나이는 15~100만 받는다. 저장 중에는 버튼을 비활성화한다.
-- [ ] **Step 6:** 직접 확인한다. 가입 → 틀린 코드 → 오류 문구 → 맞는 코드 → 홈으로 이동 → 새로고침 후에도 로그인 유지.
+- [ ] **Step 6:** 직접 확인한다. 가입 화면에서 틀린 코드 → 오류 문구, 계정이 만들어지지 않음 → 맞는 코드 → 프로필 작성 → 홈 → 브라우저를 껐다 켜도 자동 로그인 → 로그아웃 후 다시 로그인.
 - [ ] **Step 7:** 커밋한다. `feat: add sign-in and profile`
 
 ---
