@@ -15,7 +15,7 @@
 - 방 인원은 최소 3명, 최대 6명. 3명 미만이면 방을 만들지 않는다.
 - 한 사람은 취향마다 방 하나에만 들어간다.
 - MBTI는 매칭에 쓰지 않고 표시만 한다.
-- 학번과 나이는 본인에게만 보인다. 저장소가 공개이므로 실제 개인정보와 참여 코드를 커밋하지 않는다.
+- 학번은 받지 않는다. 나이는 본인에게만 보인다. 저장소가 공개이므로 실제 개인정보와 참여 코드를 커밋하지 않는다.
 - 환경 변수는 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 두 개뿐이다. Supabase secret key는 쓰지 않는다.
 - 화면 문구는 한국어, 기준 화면 너비는 375px이다.
 - 작업은 `feat/<이름>` 브랜치에서 하고 PR로 `main`에 합친다.
@@ -72,8 +72,8 @@ export type TasteStatus = {
   state: 'idle' | 'waiting' | 'matched'; waiting_count: number; room_id: string | null
 }
 export type ProfileInput = {
-  name: string; studentNo: string; age: number; classNo: number
-  mbti: string | null; tasteIds: number[]
+  name: string; age: number; class_no: number
+  mbti: string | null; taste_ids: number[]
 }
 export type Member = { id: string; name: string; class_no: number; mbti: string | null }
 export type Message = {
@@ -98,7 +98,8 @@ export type Room = { id: string; tasteName: string; members: Member[] }
 - Test: `tests/db.test.ts`
 
 **Interfaces:**
-- Produces: `save_profile`, `join_taste`, `cancel_taste`, `my_taste_status` (인자와 응답은 README의 API 문서와 같다)
+- 변경: 적용 후 `0002_profile_json.sql`에서 학번을 없애고 `save_profile(p_join_code, p_profile)`과 `get_my_profile()`을 JSON 방식으로 바꿨다. 아래 `0001` SQL은 최초 버전이다.
+- Produces: `save_profile`, `get_my_profile`, `join_taste`, `cancel_taste`, `my_taste_status` (인자와 응답은 README의 API 문서와 같다)
 - 오류 메시지: `NOT_SIGNED_IN`, `BAD_JOIN_CODE`, `NO_TASTE`, `TASTE_NOT_IN_PROFILE`
 
 - [ ] **Step 1: 테스트 준비.** PGlite에 Supabase 환경을 흉내 낸 뒤 마이그레이션과 seed를 실행한다. 사용자는 `request.jwt.claim.sub` 설정과 `set role authenticated`로 바꾼다.
@@ -316,7 +317,7 @@ insert into tastes (category, name) values
 - Test: `tests/errors.test.ts`
 
 **Interfaces:**
-- Consumes: Task 1의 타입, Task 2의 `save_profile`
+- Consumes: Task 1의 타입, Task 2의 `save_profile`과 `get_my_profile`
 - Produces:
 
 ```ts

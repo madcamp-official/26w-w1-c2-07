@@ -32,8 +32,12 @@ async function as<T = Record<string, unknown>>(n: number | null, sql: string, pa
     await db.exec("reset role");
   }
 }
+const saveJson = (n: number, profile: Record<string, unknown>, code: string | null = null) =>
+  as(n, "select save_profile($1, $2::jsonb)", [code, JSON.stringify(profile)]);
+const getProfile = async (n: number) =>
+  (await as<{ profile: unknown }>(n, "select get_my_profile() as profile"))[0].profile;
 const save = (n: number, tastes = [SPORTS, GAME], code: string | null = "test-code", name = `참가자${n}`) =>
-  as(n, "select save_profile($1, $2, '20260001', 20, 1, 'ENFP', $3)", [code, name, tastes]);
+  saveJson(n, { name, age: 20, class_no: 1, mbti: "ENFP", taste_ids: tastes }, code);
 const join = async (n: number, taste = SPORTS) =>
   (await as<{ room: string | null }>(n, "select join_taste($1) as room", [taste]))[0].room;
 const status = (n: number) =>
@@ -57,6 +61,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(SUPABASE_STUB);
   await db.exec(readSql("migrations/0001_init.sql"));
+  await db.exec(readSql("migrations/0002_profile_json.sql"));
   await db.exec(readSql("seed.sql"));
   await db.exec("insert into camp_settings (join_code) values ('test-code')");
 }, 60_000);
@@ -160,6 +165,64 @@ describe("프로필", () => {
   });
 });
 
+describe("프로필 JSON", () => {
+  const profile = { name: "새참가자", age: 23, class_no: 3, mbti: "INTP", taste_ids: [GAME, MUSIC] };
+
+  test("저장한 프로필을 같은 JSON 모양으로 돌려받는다", async () => {
+    await saveJson(15, profile, "test-code");
+    expect(await getProfile(15)).toEqual(profile);
+  });
+
+  test("프로필이 없으면 null을 돌려준다", async () => {
+    expect(await getProfile(15)).toBeNull();
+  });
+
+  test("MBTI를 몰라도 저장할 수 있다", async () => {
+    await saveJson(15, { ...profile, mbti: null }, "test-code");
+    expect(await getProfile(15)).toMatchObject({ mbti: null });
+  });
+
+  test("취향 목록이 없거나 null이면 거부한다", async () => {
+    await expect(saveJson(1, { ...profile, taste_ids: undefined })).rejects.toThrow("NO_TASTE");
+    await expect(saveJson(1, { ...profile, taste_ids: null })).rejects.toThrow("NO_TASTE");
+  });
+
+  test("필수 항목이 빠지거나 범위를 벗어나면 거부하고 기존 프로필을 유지한다", async () => {
+    const before = await getProfile(1);
+    await expect(saveJson(1, { ...profile, class_no: undefined })).rejects.toThrow(/not-null/);
+    await expect(saveJson(1, { ...profile, class_no: 11 })).rejects.toThrow(/check constraint/);
+    await expect(saveJson(1, { ...profile, name: "  " })).rejects.toThrow(/check constraint/);
+    await expect(saveJson(1, { ...profile, age: 5 })).rejects.toThrow(/check constraint/);
+    expect(await getProfile(1)).toEqual(before);
+  });
+
+  test("로그인하지 않으면 프로필을 저장하거나 불러올 수 없다", async () => {
+    await expect(as(null, "select get_my_profile()")).rejects.toThrow(/permission denied/);
+    await expect(as(null, "select save_profile('test-code', '{}'::jsonb)")).rejects.toThrow(/permission denied/);
+  });
+
+  test("0002를 적용해도 기존 프로필은 남고 학번만 사라진다", async () => {
+    const old = new PGlite();
+    await old.exec(SUPABASE_STUB);
+    await old.exec(readSql("migrations/0001_init.sql"));
+    await old.exec(readSql("seed.sql"));
+    await old.exec(`
+      insert into camp_settings (join_code) values ('test-code');
+      insert into auth.users values ('${uid(1)}');
+      select set_config('request.jwt.claim.sub', '${uid(1)}', false);
+      select save_profile('test-code', '기존', '20260001', 20, 1, 'ENFP', '{1}');
+    `);
+    await old.exec(readSql("migrations/0002_profile_json.sql"));
+    const { rows } = await old.query("select get_my_profile() as profile");
+    expect(rows).toEqual([
+      { profile: { name: "기존", age: 20, class_no: 1, mbti: "ENFP", taste_ids: [SPORTS] } },
+    ]);
+    const columns = await old.query("select * from information_schema.columns where column_name = 'student_no'");
+    expect(columns.rows).toEqual([]);
+    await old.close();
+  }, 30_000);
+});
+
 describe("권한", () => {
   const send = (n: number, room: string, body: string) =>
     as(n, "insert into messages (room_id, body) values ($1, $2)", [room, body]);
@@ -192,7 +255,7 @@ describe("권한", () => {
     await expect(send(1, room, "가".repeat(501))).rejects.toThrow(/check constraint/);
   });
 
-  test("이름은 같은 방 사람에게만, 학번과 나이는 본인에게만 보인다", async () => {
+  test("이름은 같은 방 사람에게만, 나이는 본인에게만 보인다", async () => {
     await openRoom();
     expect(await as(1, "select id from profiles")).toHaveLength(3);
     expect(await as(7, "select id from profiles")).toHaveLength(1);
