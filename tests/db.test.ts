@@ -62,6 +62,7 @@ beforeAll(async () => {
   await db.exec(SUPABASE_STUB);
   await db.exec(readSql("migrations/0001_init.sql"));
   await db.exec(readSql("migrations/0002_profile_json.sql"));
+  await db.exec(readSql("migrations/0003_check_join_code.sql"));
   await db.exec(readSql("seed.sql"));
   await db.exec("insert into camp_settings (join_code) values ('test-code')");
 }, 60_000);
@@ -162,6 +163,25 @@ describe("프로필", () => {
     await save(1, [SPORTS]);
     await save(1, [SPORTS, GAME]);
     expect((await status(1))[1]).toMatchObject({ taste_id: GAME, state: "idle", waiting_count: 0 });
+  });
+});
+
+describe("가입 화면의 참여 코드 확인", () => {
+  const check = async (code: string | null) =>
+    (await as<{ ok: boolean }>(null, "select check_join_code($1) as ok", [code]))[0].ok;
+
+  test("로그인하기 전에도 코드가 맞는지 알 수 있다", async () => {
+    expect(await check("test-code")).toBe(true);
+    expect(await check("wrong")).toBe(false);
+  });
+
+  test("빈 값과 null은 틀린 코드로 처리한다", async () => {
+    expect(await check("")).toBe(false);
+    expect(await check(null)).toBe(false);
+  });
+
+  test("가입 화면을 건너뛰어도 프로필을 저장할 때 다시 막는다", async () => {
+    await expect(save(15, [SPORTS], "wrong")).rejects.toThrow("BAD_JOIN_CODE");
   });
 });
 
