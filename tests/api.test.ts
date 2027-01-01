@@ -11,15 +11,24 @@ afterEach(() => {
 
 test("DB 함수의 오류를 Error로 던져 화면이 원인을 알 수 있게 한다", async () => {
   vi.stubGlobal("fetch", async () =>
-    Response.json({ code: "P0001", message: "NO_TASTE", details: null, hint: null }, { status: 400 }),
+    Response.json({ code: "P0001", message: "BAD_TASTE_COUNT", details: null, hint: null }, { status: 400 }),
   );
   const { saveProfile } = await import("@/lib/api");
-  const profile = { name: "홍길동", age: 20, class_no: 1, mbti: null, taste_ids: [] };
+  const profile = {
+    name: "홍길동",
+    age: 20,
+    class_no: 1,
+    mbti: null,
+    gender: "male",
+    gender_preference: "any",
+    preferred_mbti: "____",
+    taste_ids: [],
+  } as const;
 
-  const error = await saveProfile(profile, "code").catch((e: unknown) => e);
+  const error = await saveProfile({ ...profile, taste_ids: [] }, "code").catch((e: unknown) => e);
 
   expect(error).toBeInstanceOf(Error);
-  expect((error as Error).message).toBe("NO_TASTE");
+  expect((error as Error).message).toBe("BAD_TASTE_COUNT");
 });
 
 function stubRpc(result: unknown) {
@@ -31,39 +40,43 @@ function stubRpc(result: unknown) {
   return calls;
 }
 
-test("매칭을 신청하면 방 id를, 대기 상태면 null을 돌려준다", async () => {
-  const { joinTaste } = await import("@/lib/api");
-
-  const calls = stubRpc("room-1");
-  expect(await joinTaste(3)).toBe("room-1");
-  expect(calls).toEqual([{ path: "/rest/v1/rpc/join_taste", body: { p_taste_id: 3 } }]);
-
-  stubRpc(null);
-  expect(await joinTaste(3)).toBeNull();
-});
-
-test("매칭 신청을 취소한다", async () => {
-  const { cancelTaste } = await import("@/lib/api");
+test("매칭 신청, 취소, 모임 확인은 각각의 DB 함수를 부른다", async () => {
+  const { cancelMatch, confirmMeeting, requestMatch } = await import("@/lib/api");
   const calls = stubRpc(null);
-  await cancelTaste(3);
-  expect(calls).toEqual([{ path: "/rest/v1/rpc/cancel_taste", body: { p_taste_id: 3 } }]);
+  await requestMatch();
+  await cancelMatch();
+  await confirmMeeting("r1");
+  expect(calls).toEqual([
+    { path: "/rest/v1/rpc/request_match", body: {} },
+    { path: "/rest/v1/rpc/cancel_match", body: {} },
+    { path: "/rest/v1/rpc/confirm_meeting", body: { p_room_id: "r1" } },
+  ]);
 });
 
-test("내 취향별 매칭 상태를 불러온다", async () => {
-  const { getTasteStatus } = await import("@/lib/api");
-  const rows = [
-    { taste_id: 1, name: "운동", category: "hobby", state: "waiting", waiting_count: 2, room_id: null },
-  ];
-  const calls = stubRpc(rows);
-  expect(await getTasteStatus()).toEqual(rows);
-  expect(calls[0].path).toBe("/rest/v1/rpc/my_taste_status");
+test("내 매칭 상태를 불러온다", async () => {
+  const { getMatchStatus } = await import("@/lib/api");
+  const status = { state: "waiting", waiting_count: 2, room_id: null, last_room_id: null };
+  const calls = stubRpc(status);
+  expect(await getMatchStatus()).toEqual(status);
+  expect(calls[0].path).toBe("/rest/v1/rpc/my_match_status");
 });
 
-test("채팅방의 취향과 그룹원을 불러온다", async () => {
+test("채팅방의 공통 취향과 그룹원을 불러온다", async () => {
   const { getRoom } = await import("@/lib/api");
-  const member = { id: "u1", name: "홍길동", class_no: 1, mbti: "ENFP" };
-  stubRpc([{ id: "r1", tastes: { name: "운동" }, room_members: [{ profiles: member }] }]);
-  expect(await getRoom("r1")).toEqual({ id: "r1", tasteName: "운동", members: [member] });
+  const member = { id: "u1", name: "홍길동", age: 20, class_no: 1, mbti: "ENFP" };
+  vi.stubGlobal("fetch", async (url: string | URL) =>
+    Response.json(
+      String(url).includes("common_tastes")
+        ? [{ id: 2, category: "sports", name: "러닝" }]
+        : [{ id: "r1", closed_at: null, room_members: [{ met_at: "2027-01-01", profiles: member }] }],
+    ),
+  );
+  expect(await getRoom("r1")).toEqual({
+    id: "r1",
+    closed: false,
+    commonTastes: ["러닝"],
+    members: [{ ...member, met: true }],
+  });
 });
 
 test("그룹원이 아니거나 주소가 잘못된 방은 null을 돌려준다", async () => {

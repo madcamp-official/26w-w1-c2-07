@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMessages, getMyId, getRoom, onMessage, sendMessage } from "@/lib/api";
+import { confirmMeeting, getMessages, getMyId, getRoom, onMessage, sendMessage } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { mergeMessages } from "@/lib/messages";
 import type { Message, Room } from "@/lib/types";
@@ -17,13 +17,14 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   const [myId, setMyId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const lastId = useRef<number | undefined>(undefined);
 
   const addMessages = useCallback(
     (incoming: Message[]) => {
       if (incoming.length === 0) return;
       setMessages((current) => mergeMessages(current, incoming));
-      // 새 그룹원이 들어오면 시스템 메시지가 온다.
+      // 누군가 모임을 확인하거나 그룹이 해제되면 시스템 메시지가 온다.
       if (incoming.some((message) => message.user_id === null)) {
         getRoom(roomId).then(setRoom, () => {}); // 실패해도 대화는 계속한다
       }
@@ -76,6 +77,18 @@ export function ChatRoom({ roomId }: { roomId: string }) {
     };
   }, [canEnter, roomId, addMessages, refresh]);
 
+  async function handleConfirm() {
+    setConfirming(true);
+    try {
+      await confirmMeeting(roomId);
+      await Promise.all([load(), refresh()]);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setConfirming(false);
+    }
+  }
+
   if (!room) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
@@ -100,26 +113,38 @@ export function ChatRoom({ roomId }: { roomId: string }) {
     );
   }
 
+  const met = room.members.some((member) => member.id === myId && member.met);
+
   return (
     <main className="mx-auto flex h-dvh w-full max-w-md flex-col">
       <header className="border-b border-gray-300 p-4">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-lg font-bold">공통 취향: {room.tasteName}</h1>
-          <Link href="/" className="p-2 text-sm underline">
+          <h1 className="text-lg font-bold">공통 취향: {room.commonTastes.join(", ")}</h1>
+          <Link href="/" className="shrink-0 p-2 text-sm underline">
             홈으로
           </Link>
         </div>
-        <details>
+        <details open>
           <summary className="cursor-pointer py-1 text-sm text-gray-600">그룹원 {room.members.length}명</summary>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {room.members.map((member) => (
               <li key={member.id}>
                 {member.name}
-                {member.id === myId && " (나)"} · {member.class_no}분반 · {member.mbti ?? "MBTI 모름"}
+                {member.id === myId && " (나)"} · {member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 모름"}
               </li>
             ))}
           </ul>
         </details>
+        {!room.closed && (
+          <button
+            type="button"
+            className="mt-2 w-full rounded-lg border border-gray-400 p-3 text-sm font-medium disabled:opacity-50"
+            disabled={met || confirming}
+            onClick={handleConfirm}
+          >
+            {met ? "모임을 확인했어요" : "실제로 만났나요? 만났어요"}
+          </button>
+        )}
       </header>
       {error && (
         <p role="alert" className="p-3 text-center text-sm text-red-700">
@@ -127,12 +152,18 @@ export function ChatRoom({ roomId }: { roomId: string }) {
         </p>
       )}
       <MessageList messages={messages} members={room.members} myId={myId} />
-      <MessageInput
-        onSend={async (body) => {
-          await sendMessage(roomId, body);
-          await refresh();
-        }}
-      />
+      {room.closed ? (
+        <p className="border-t border-gray-300 p-4 text-center text-sm text-gray-600">
+          모임이 완료된 채팅방이에요. 대화는 읽기만 할 수 있어요.
+        </p>
+      ) : (
+        <MessageInput
+          onSend={async (body) => {
+            await sendMessage(roomId, body);
+            await refresh();
+          }}
+        />
+      )}
     </main>
   );
 }

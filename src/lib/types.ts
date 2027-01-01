@@ -1,12 +1,11 @@
-export type Taste = { id: number; category: "hobby" | "food"; name: string };
+export type TasteCategory = "sports" | "culture" | "indoor" | "fandom" | "growth" | "food";
+export type Taste = { id: number; category: TasteCategory; name: string };
 
-export type TasteStatus = {
-  taste_id: number;
-  name: string;
-  category: "hobby" | "food";
+export type MatchStatus = {
   state: "idle" | "waiting" | "matched";
   waiting_count: number;
-  room_id: string | null;
+  room_id: string | null; // 진행 중인 방
+  last_room_id: string | null; // 해제된 최근 방
 };
 
 // save_profile에 보내고 get_my_profile에서 받는 JSON과 같은 모양
@@ -15,14 +14,20 @@ export type ProfileInput = {
   age: number;
   class_no: number;
   mbti: string | null;
+  // 성별을 받기 전에 저장한 프로필은 null이다. 저장할 때는 반드시 값이 있어야 한다.
+  gender: "male" | "female" | null;
+  gender_preference: "same" | "any" | null;
+  preferred_mbti: string; // 상관없는 자리는 "_" (예: "E__P")
   taste_ids: number[];
 };
 
 export type Member = {
   id: string;
   name: string;
+  age: number;
   class_no: number;
   mbti: string | null;
+  met: boolean; // 모임 확인을 눌렀는지
 };
 
 // user_id가 null이면 시스템 메시지
@@ -34,4 +39,4 @@ export type Message = {
   created_at: string;
 };
 
-export type Room = { id: string; tasteName: string; members: Member[] };
+export type Room = { id: string; closed: boolean; commonTastes: string[]; members: Member[] };

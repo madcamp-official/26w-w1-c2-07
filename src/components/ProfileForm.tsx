@@ -11,9 +11,16 @@ const MBTI_TYPES = ["E", "I"].flatMap((a) =>
 );
 const CLASS_NUMBERS = Array.from({ length: 10 }, (_, i) => i + 1);
 const CATEGORIES = [
-  { key: "hobby", label: "취미" },
+  { key: "sports", label: "운동/액티비티" },
+  { key: "culture", label: "문화/예술" },
+  { key: "indoor", label: "실내/여가" },
+  { key: "fandom", label: "관람/덕질" },
+  { key: "growth", label: "자기계발/캠프" },
   { key: "food", label: "음식" },
 ] as const;
+const MIN_TASTES = 3;
+const MAX_TASTES = 5;
+const MBTI_AXES = ["EI", "SN", "FT", "JP"];
 
 type Props = { profile: ProfileInput | null; onSaved: () => void };
 
@@ -35,6 +42,10 @@ export function ProfileForm({ profile, onSaved }: Props) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
+    if (tasteIds.length < MIN_TASTES) {
+      setError(`취향을 ${MIN_TASTES}~${MAX_TASTES}개 골라주세요.`);
+      return;
+    }
     setError("");
     setSaving(true);
     try {
@@ -44,6 +55,9 @@ export function ProfileForm({ profile, onSaved }: Props) {
           age: Number(text("age")),
           class_no: Number(text("class_no")),
           mbti: text("mbti") || null,
+          gender: text("gender") as ProfileInput["gender"],
+          gender_preference: text("gender_preference") as ProfileInput["gender_preference"],
+          preferred_mbti: MBTI_AXES.map((axis) => text(`prefer_${axis}`) || "_").join(""),
           taste_ids: tasteIds,
         },
         profile ? null : askJoinCode ? text("join_code") : getJoinCode(),
@@ -114,6 +128,47 @@ export function ProfileForm({ profile, onSaved }: Props) {
         </select>
       </label>
 
+      <Choices
+        name="gender"
+        legend="성별"
+        options={[
+          ["male", "남"],
+          ["female", "여"],
+        ]}
+        value={profile?.gender}
+      />
+      <Choices
+        name="gender_preference"
+        legend="어떤 그룹이 좋으세요?"
+        options={[
+          ["same", "동성끼리만 만나고 싶어요"],
+          ["any", "성별은 상관없어요"],
+        ]}
+        value={profile?.gender_preference}
+      />
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">만나고 싶은 MBTI (선택)</legend>
+        <div className="grid grid-cols-4 gap-2">
+          {MBTI_AXES.map((axis, i) => (
+            <select
+              key={axis}
+              name={`prefer_${axis}`}
+              aria-label={`${axis[0]} 또는 ${axis[1]} 선호`}
+              className="input px-1"
+              defaultValue={profile?.preferred_mbti[i].replace("_", "") ?? ""}
+            >
+              <option value="">무관</option>
+              <option>{axis[0]}</option>
+              <option>{axis[1]}</option>
+            </select>
+          ))}
+        </div>
+      </fieldset>
+
+      <p className="text-sm font-medium" aria-live="polite">
+        취향 {MIN_TASTES}~{MAX_TASTES}개 선택 ({tasteIds.length}/{MAX_TASTES})
+      </p>
       {!tastes && !error && <p role="status">취향 목록을 불러오는 중...</p>}
       {tastes &&
         CATEGORIES.map(({ key, label }) => (
@@ -128,6 +183,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
                       type="checkbox"
                       className="sr-only"
                       checked={tasteIds.includes(taste.id)}
+                      disabled={tasteIds.length >= MAX_TASTES && !tasteIds.includes(taste.id)}
                       onChange={() => toggleTaste(taste.id)}
                     />
                     {taste.name}
@@ -144,7 +200,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
         </label>
       )}
 
-      {!profile && <p className="text-sm text-gray-600">나이는 다른 사람에게 보이지 않아요.</p>}
+      <p className="text-sm text-gray-600">이름, 나이, 분반, MBTI는 매칭된 그룹원에게 보여요.</p>
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
@@ -154,5 +210,28 @@ export function ProfileForm({ profile, onSaved }: Props) {
         {saving ? "저장하는 중..." : "저장"}
       </button>
     </form>
+  );
+}
+
+type ChoicesProps = {
+  name: string;
+  legend: string;
+  options: [value: string, label: string][];
+  value?: string | null;
+};
+
+function Choices({ name, legend, options, value }: ChoicesProps) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([key, label]) => (
+          <label key={key} className="chip">
+            <input type="radio" name={name} value={key} defaultChecked={value === key} required className="sr-only" />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

@@ -33,7 +33,8 @@ export function AuthGate({ allowNoProfile = false, children }: Props) {
         }
         const profile = await getMyProfile();
         if (!active) return;
-        if (!profile && !allowNoProfile) router.replace("/profile");
+        // 성별을 받기 전에 만든 프로필도 다시 작성하게 한다.
+        if (!profile?.gender && !allowNoProfile) router.replace("/profile");
         else setState({ status: "ready", profile });
       } catch (error) {
         if (active) setState({ status: "error", message: errorText(error) });

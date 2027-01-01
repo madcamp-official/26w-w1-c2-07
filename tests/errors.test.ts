@@ -3,7 +3,8 @@ import { toKoreanError } from "@/lib/errors";
 
 test.each([
   ["BAD_JOIN_CODE", "참여 코드가 맞지 않아요."],
-  ["NO_TASTE", "취향을 1개 이상 골라주세요."],
+  ["BAD_TASTE_COUNT", "취향을 3~5개 골라주세요."],
+  ["NO_PROFILE", "프로필을 먼저 작성해주세요."],
   ["BAD_LOGIN_ID", "아이디는 영문 소문자와 숫자 4~20자로 입력해주세요."],
   ["Invalid login credentials", "아이디 또는 비밀번호가 맞지 않아요."],
   ["User already registered", "이미 사용 중인 아이디예요."],

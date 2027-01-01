@@ -34,7 +34,7 @@
 
 ### 매칭 방식
 
-> 2027-01-01에 확정한 방식이며 **아직 구현 전이다.** 지금 코드는 같은 취향을 신청한 3~6명을 묶는 이전 방식이다. 아래 기능 명세, 화면, DB, API도 새 방식을 기준으로 적었다.
+> 2027-01-01에 확정한 방식이다. 같은 취향을 신청한 3~6명을 묶던 이전 방식을 대신한다.
 
 1. 참가자가 프로필에 본인 정보, 취향, 상대 선호를 입력한다.
 2. 홈에서 매칭을 신청하면 대기자가 된다.
@@ -199,8 +199,9 @@
 ### F7. 모임 확인
 
 - 실제로 만난 뒤 채팅방에서 "만났어요"를 누른다. 한 사람은 한 번만 확인할 수 있다.
+- 첫 번째 확인은 채팅방에 시스템 메시지로 알린다.
 - 4명 중 2명이 누르면 모임이 완료되고 그룹이 해제된다.
-- 해제된 채팅방은 읽을 수만 있고 새 메시지는 보낼 수 없다.
+- 해제된 채팅방은 읽을 수만 있고 새 메시지는 보낼 수 없다. 가장 최근의 해제된 방은 홈의 "지난 채팅방 보기"로 들어간다.
 - 해제된 뒤에는 신규 사용자처럼 다시 매칭을 신청할 수 있다.
 - 모임을 취소하거나 거절하는 기능은 없다.
 
@@ -347,7 +348,7 @@ erDiagram
 | 컬럼 | 나타내는 것 | 값과 규칙 |
 |---|---|---|
 | `id` | 방 번호. 채팅방 주소 `/rooms/[id]`에 사용 | 자동 생성(uuid) |
-| `score` | 매칭될 때의 그룹 점수. 기준치를 조정할 때 참고 | 55 이상 |
+| `score` | 매칭될 때의 그룹 점수. 기준치를 조정할 때 참고 | 55 이상. 이전 방식의 방은 `null` |
 | `created_at` | 방이 만들어진 시각 | 자동 기록 |
 | `closed_at` | 모임이 완료되어 그룹이 해제된 시각 | 진행 중이면 `null` |
 
@@ -420,7 +421,7 @@ create table profile_tastes (
 
 create table rooms (
   id         uuid primary key default gen_random_uuid(),
-  score      numeric not null,
+  score      numeric, -- 이전 방식의 방은 null
   created_at timestamptz not null default now(),
   closed_at  timestamptz -- 값이 있으면 모임이 끝나 해제된 그룹
 );
@@ -520,7 +521,7 @@ create index on messages (room_id, id);
 | POST | `/rpc/check_join_code` | 참여 코드 확인 | `p_join_code` | `true` 또는 `false` | 불필요 |
 | POST | `/rpc/save_profile` | 프로필 저장·수정 | `p_join_code, p_profile`(프로필 JSON) | 없음 | 필요 |
 | POST | `/rpc/get_my_profile` | 내 프로필 조회 | 없음 | 프로필 JSON, 없으면 `null` | 필요 |
-| POST | `/rpc/my_match_status` | 내 매칭 상태 | 없음 | `{state, waiting_count, room_id}` | 필요 |
+| POST | `/rpc/my_match_status` | 내 매칭 상태 | 없음 | `{state, waiting_count, room_id, last_room_id}` | 필요 |
 | POST | `/rpc/request_match` | 매칭 신청 | 없음 | 방 id, 대기면 `null` | 필요 |
 | POST | `/rpc/cancel_match` | 매칭 신청 취소 | 없음 | 없음 | 필요 |
 | POST | `/rpc/confirm_meeting` | 모임 확인 | `p_room_id` | 그룹이 해제되었으면 `true` | 그룹원 |

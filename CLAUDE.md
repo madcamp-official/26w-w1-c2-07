@@ -20,7 +20,7 @@
 - 배포: Vercel (확정)
 - Next.js 16, TypeScript, Tailwind CSS, Supabase (확정)
 - 기획과 DB 스키마: `README.md`
-- 매칭 점수 기준: `docs/matching-score.md` (확정, 구현 전. 지금 코드는 같은 취향 3~6명을 묶는 이전 방식)
+- 매칭 점수 기준: `docs/matching-score.md`
 - 작업별 개발 계획: `docs/superpowers/plans/2026-12-31-taste-matching.md`
 
 기획이나 스택을 바꿀 때는 임의로 정하지 말고 사용자와 합의한 뒤 이 문서를 갱신한다.
@@ -45,5 +45,5 @@
 - [x] README.md 작성 (팀원 정보, 배포 주소, 회고는 남음)
 - [x] 기술 스택
 - [ ] DB
-- [ ] 새 매칭 방식 적용
+- [x] 새 매칭 방식 코드 작성 (Supabase에 0005 적용은 남음)
 - [ ] 배포 (Vercel)

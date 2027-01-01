@@ -1,0 +1,154 @@
+import { describe, expect, test } from "vitest";
+import { as, confirm, openRoom, request, requestAll, roomScore, save, score, status, setupDatabase } from "./db-helpers";
+
+setupDatabase();
+
+describe("두 사람의 점수", () => {
+  test("문서의 계산 예시와 같다", async () => {
+    await save(1, { taste_ids: [1, 2, 7, 29], mbti: "INFP", preferred_mbti: "E_F_" });
+    await save(2, { taste_ids: [1, 2, 7, 30], mbti: "ENTP", preferred_mbti: "___P" });
+    await save(3, { taste_ids: [1, 3, 8, 30], mbti: "ENTP", preferred_mbti: "___P", class_no: 2 });
+    expect(await score(1, 2)).toBeCloseTo(62.5);
+    expect(await score(1, 3)).toBeCloseTo(50);
+    expect(await score(3, 1)).toBeCloseTo(50);
+  });
+
+  test("취향이 전혀 겹치지 않으면 분반과 MBTI 점수만 남는다", async () => {
+    await save(2, { taste_ids: [12, 18, 23], class_no: 2 });
+    expect(await score(1, 2)).toBeCloseTo(22.5);
+  });
+
+  test("선호를 골랐는데 상대 MBTI를 모르면 중간 점수다", async () => {
+    await save(1, { preferred_mbti: "ENFP" });
+    expect(await score(1, 2)).toBeCloseTo(77.5);
+  });
+
+  test("성별이 다르면 둘 다 상관없음일 때만 연결한다", async () => {
+    await save(2, { gender: "female" });
+    expect(await score(1, 2)).not.toBeNull();
+    await save(1, { gender_preference: "same" });
+    expect(await score(1, 2)).toBeNull();
+    expect(await score(2, 1)).toBeNull();
+    expect(await score(1, 3)).not.toBeNull();
+  });
+});
+
+describe("매칭", () => {
+  // 두 사람마다 취향 4개 중 2개가 겹치고 대분류는 같은 프로필
+  const half = (n: number) => [1, 29, 2 + (n % 5), 30 + (n % 9)];
+
+  test("4명이 모이기 전에는 기다리고, 4번째 신청에 바로 방이 열린다", async () => {
+    expect(await requestAll(1, 2, 3)).toBeNull();
+    expect(await status(1)).toMatchObject({ state: "waiting", waiting_count: 3, room_id: null });
+    const room = await request(4);
+    expect(room).toBeTruthy();
+    for (const n of [1, 2, 3, 4]) {
+      expect(await status(n)).toMatchObject({ state: "matched", waiting_count: 0, room_id: room });
+    }
+    const messages = await as<{ user_id: string | null; body: string }>(1, "select * from messages");
+    expect(messages).toHaveLength(1);
+    expect(messages[0].user_id).toBeNull();
+    expect(messages[0].body).toMatch(/^공통 취향: 헬스, 영화\/드라마, 한식!/);
+  });
+
+  test("여러 번 신청해도 한 명으로 세고, 매칭된 사람은 같은 방을 받는다", async () => {
+    expect(await requestAll(1, 1, 1, 1)).toBeNull();
+    expect((await status(1)).waiting_count).toBe(1);
+    const room = await requestAll(2, 3, 4);
+    expect(await request(1)).toBe(room);
+  });
+
+  test("5번째 사람은 열린 방에 들어가지 않고 기다린다", async () => {
+    await openRoom();
+    expect(await request(5)).toBeNull();
+    expect(await status(5)).toMatchObject({ state: "waiting", waiting_count: 1 });
+  });
+
+  test("취소한 사람은 매칭하지 않는다", async () => {
+    await requestAll(1, 2, 3);
+    await as(1, "select cancel_match()");
+    expect(await request(4)).toBeNull();
+    expect(await status(1)).toMatchObject({ state: "idle", waiting_count: 3 });
+  });
+
+  test("기준치 55점: 두 분반 2명씩은 58.33점으로 매칭, 모두 같은 분반은 45점으로 대기", async () => {
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: half(n) });
+    expect(await requestAll(1, 2, 3, 4)).toBeNull();
+    await save(1, { taste_ids: half(1), class_no: 2 });
+    expect((await status(1)).state).toBe("waiting");
+    await save(2, { taste_ids: half(2), class_no: 2 }); // 대기 중 수정하면 다시 검사한다
+    expect((await status(1)).state).toBe("matched");
+    expect(await roomScore()).toBeCloseTo(58.33, 2);
+  });
+
+  test("7명이 기다리다가 1명이 들어오면 그 사람을 포함한 4명만 매칭된다", async () => {
+    for (const n of [1, 2, 3]) await save(n, { taste_ids: half(n) });
+    await save(4, { taste_ids: [1, 29, 8, 13] });
+    await save(5, { taste_ids: [1, 29, 9, 14] });
+    await save(6, { taste_ids: [1, 29, 10, 15] });
+    await save(7, { taste_ids: [1, 29, 11, 16] });
+    expect(await requestAll(1, 2, 3, 4, 5, 6, 7)).toBeNull();
+    expect((await status(1)).waiting_count).toBe(7);
+
+    await save(8, { taste_ids: [1, 29, 3, 4], class_no: 2 });
+    const room = await request(8);
+    expect(room).toBeTruthy();
+    expect(await as(8, "select * from room_members")).toHaveLength(4);
+    expect(await status(8)).toMatchObject({ state: "matched", waiting_count: 4, room_id: room });
+  });
+
+  test("점수가 가장 높은 조합을 고른다", async () => {
+    // 1, 2번은 먼저 신청했지만 덜 맞고, 동성만 원한다
+    for (const n of [1, 2]) await save(n, { taste_ids: [1, 7, 30], gender_preference: "same" });
+    await save(3, { gender: "female" });
+    await save(4, { gender: "female" });
+    await save(5, { gender: "female" });
+    await requestAll(1, 2, 3, 4, 5);
+    await request(6);
+    expect((await status(6)).state).toBe("matched");
+    expect((await status(1)).state).toBe("waiting");
+    expect((await status(3)).state).toBe("matched");
+  });
+
+  test("한 명이라도 동성만 원하면 다른 성별과 묶지 않는다", async () => {
+    await save(1, { gender_preference: "same" });
+    await save(4, { gender: "female" });
+    expect(await requestAll(1, 2, 3, 4)).toBeNull();
+    expect(await request(5)).toBeTruthy(); // 남자 4명이 되거나, 1번을 뺀 혼성 4명이 된다
+    expect((await status(1)).waiting_count).toBe(1);
+  });
+
+  test("프로필이 없으면 신청할 수 없다", async () => {
+    await expect(request(9)).rejects.toThrow("NO_PROFILE");
+  });
+});
+
+describe("모임 확인", () => {
+  test("2명째 확인에 그룹이 해제되고 대화는 읽기만 할 수 있다", async () => {
+    const room = await openRoom();
+    expect(await confirm(1, room)).toBe(false);
+    expect(await confirm(1, room)).toBe(false); // 같은 사람은 한 번만 센다
+    expect((await status(1)).state).toBe("matched");
+    expect(await confirm(2, room)).toBe(true);
+    expect(await status(3)).toMatchObject({ state: "idle", room_id: null, last_room_id: room });
+    expect(await as(3, "select * from messages")).toHaveLength(3);
+    await expect(as(3, "insert into messages (room_id, body) values ($1, '또 만나요')", [room])).rejects.toThrow(
+      /row-level security/,
+    );
+  });
+
+  test("방금 만난 4명은 그대로 다시 매칭하지 않지만, 한 명이라도 바뀌면 매칭한다", async () => {
+    const room = await openRoom();
+    await confirm(1, room);
+    await confirm(2, room);
+    expect(await requestAll(1, 2, 3, 4)).toBeNull();
+    const next = await request(5);
+    expect(next).toBeTruthy();
+    expect(next).not.toBe(room);
+  });
+
+  test("그룹원이 아니면 확인할 수 없다", async () => {
+    const room = await openRoom();
+    await expect(confirm(5, room)).rejects.toThrow("NOT_ROOM_MEMBER");
+  });
+});

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
-import { TasteList } from "@/components/TasteList";
+import { MatchPanel } from "@/components/MatchPanel";
 import { signOut } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 
@@ -21,7 +21,7 @@ export default function HomePage() {
                 {profile.class_no}분반 · {profile.mbti ?? "MBTI 모름"}
               </p>
             </header>
-            <TasteList />
+            <MatchPanel />
             <nav className="flex gap-3">
               <Link href="/profile" className="btn">
                 프로필 수정

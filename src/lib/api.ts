@@ -1,7 +1,8 @@
 import { clearJoinCode, keepJoinCode } from "./join-code";
 import { toLoginEmail } from "./login-id";
+import { clearNotice } from "./match-notice";
 import { supabase } from "./supabase";
-import type { Member, Message, ProfileInput, Room, Taste, TasteStatus } from "./types";
+import type { MatchStatus, Member, Message, ProfileInput, Room, Taste } from "./types";
 
 // 이 파일의 함수는 실패하면 Error를 던진다.
 // Supabase가 돌려주는 DB 오류는 Error가 아닌 일반 객체라서 감싸서 던진다.
@@ -25,6 +26,7 @@ export async function signIn(loginId: string, password: string): Promise<void> {
 
 export async function signOut(): Promise<void> {
   clearJoinCode();
+  clearNotice();
   const { error } = await supabase.auth.signOut({ scope: "local" }); // 이 기기에서만 로그아웃
   if (error) throw new Error(error.message);
 }
@@ -65,21 +67,25 @@ export async function saveProfile(input: ProfileInput, joinCode: string | null):
   clearJoinCode();
 }
 
-export async function getTasteStatus(): Promise<TasteStatus[]> {
-  const { data, error } = await supabase.rpc("my_taste_status");
+export async function getMatchStatus(): Promise<MatchStatus> {
+  const { data, error } = await supabase.rpc("my_match_status");
   if (error) throw new Error(error.message);
-  return data as TasteStatus[];
+  return data as MatchStatus;
 }
 
-// 방에 들어갔으면 방 id, 대기 상태면 null
-export async function joinTaste(tasteId: number): Promise<string | null> {
-  const { data, error } = await supabase.rpc("join_taste", { p_taste_id: tasteId });
+// 결과는 getMatchStatus로 확인한다.
+export async function requestMatch(): Promise<void> {
+  const { error } = await supabase.rpc("request_match");
   if (error) throw new Error(error.message);
-  return data as string | null;
 }
 
-export async function cancelTaste(tasteId: number): Promise<void> {
-  const { error } = await supabase.rpc("cancel_taste", { p_taste_id: tasteId });
+export async function cancelMatch(): Promise<void> {
+  const { error } = await supabase.rpc("cancel_match");
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmMeeting(roomId: string): Promise<void> {
+  const { error } = await supabase.rpc("confirm_meeting", { p_room_id: roomId });
   if (error) throw new Error(error.message);
 }
 
@@ -104,19 +110,32 @@ const RECENT_MESSAGES = 200;
 
 // 그룹원이 아니거나 없는 방이면 null
 export async function getRoom(roomId: string): Promise<Room | null> {
-  const { data, error } = await supabase
-    .from("rooms")
-    .select("id, tastes(name), room_members(profiles(id, name, class_no, mbti))")
-    .eq("id", roomId)
-    .limit(1);
+  const [{ data, error }, tastes] = await Promise.all([
+    supabase
+      .from("rooms")
+      .select("id, closed_at, room_members(met_at, profiles(id, name, age, class_no, mbti))")
+      .eq("id", roomId)
+      .limit(1),
+    supabase.rpc("common_tastes", { p_room_id: roomId }),
+  ]);
   if (error?.code === "22P02") return null; // 방 id 형식이 아닌 주소
   if (error) throw new Error(error.message);
+  if (tastes.error) throw new Error(tastes.error.message);
   const row = (data as unknown as RoomRow[])[0];
   if (!row) return null;
-  return { id: row.id, tasteName: row.tastes.name, members: row.room_members.map((m) => m.profiles) };
+  return {
+    id: row.id,
+    closed: row.closed_at !== null,
+    commonTastes: (tastes.data as Taste[]).map((taste) => taste.name),
+    members: row.room_members.map((m) => ({ ...m.profiles, met: m.met_at !== null })),
+  };
 }
 
-type RoomRow = { id: string; tastes: { name: string }; room_members: { profiles: Member }[] };
+type RoomRow = {
+  id: string;
+  closed_at: string | null;
+  room_members: { met_at: string | null; profiles: Omit<Member, "met"> }[];
+};
 
 // afterId가 없으면 최근 메시지, 있으면 그 이후의 메시지를 오래된 순서로 돌려준다.
 export async function getMessages(roomId: string, afterId?: number): Promise<Message[]> {
