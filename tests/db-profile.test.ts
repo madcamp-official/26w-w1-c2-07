@@ -1,16 +1,23 @@
 import { describe, expect, test } from "vitest";
-import { as, getProfile, openRoom, save, saveJson, TASTES, uid, setupDatabase } from "./db-helpers";
+import { as, db, getProfile, openRoom, save, saveJson, setSignupCode, setupDatabase, TASTES, uid } from "./db-helpers";
 
 setupDatabase();
 
 describe("프로필", () => {
-  test("참여 코드가 틀리면 처음 저장할 수 없다", async () => {
-    await expect(save(9, {}, "wrong")).rejects.toThrow("BAD_JOIN_CODE");
-    await expect(save(9, {}, null)).rejects.toThrow("BAD_JOIN_CODE");
+  test("가입할 때 맞는 참여 코드를 입력하지 않은 계정은 처음 저장할 수 없다", async () => {
+    for (const code of ["wrong", "", null]) {
+      await setSignupCode(9, code);
+      await expect(save(9)).rejects.toThrow("JOIN_CODE_NOT_VERIFIED");
+    }
+    await db.query("update auth.users set raw_user_meta_data = null where id = $1", [uid(9)]);
+    await expect(save(9)).rejects.toThrow("JOIN_CODE_NOT_VERIFIED");
+    await setSignupCode(9, "test-code");
+    await save(9);
   });
 
-  test("한 번 저장한 뒤에는 참여 코드 없이 수정한다", async () => {
-    await save(1, { name: "새이름" }, null);
+  test("한 번 저장한 뒤에는 참여 코드를 확인하지 않고 수정한다", async () => {
+    await setSignupCode(1, null);
+    await save(1, { name: "새이름" });
     expect(await getProfile(1)).toMatchObject({ name: "새이름" });
   });
 
@@ -36,10 +43,6 @@ describe("가입 화면의 참여 코드 확인", () => {
     expect(await check("")).toBe(false);
     expect(await check(null)).toBe(false);
   });
-
-  test("가입 화면을 건너뛰어도 프로필을 저장할 때 다시 막는다", async () => {
-    await expect(save(9, {}, "wrong")).rejects.toThrow("BAD_JOIN_CODE");
-  });
 });
 
 describe("프로필 JSON", () => {
@@ -55,7 +58,7 @@ describe("프로필 JSON", () => {
   };
 
   test("저장한 프로필을 같은 JSON 모양으로 돌려받는다", async () => {
-    await saveJson(9, profile, "test-code");
+    await saveJson(9, profile);
     expect(await getProfile(9)).toEqual(profile);
   });
 
@@ -64,7 +67,7 @@ describe("프로필 JSON", () => {
   });
 
   test("MBTI를 몰라도 저장할 수 있다", async () => {
-    await saveJson(9, { ...profile, mbti: null }, "test-code");
+    await saveJson(9, { ...profile, mbti: null });
     expect(await getProfile(9)).toMatchObject({ mbti: null });
   });
 
@@ -82,7 +85,7 @@ describe("프로필 JSON", () => {
 
   test("로그인하지 않으면 프로필을 저장하거나 불러올 수 없다", async () => {
     await expect(as(null, "select get_my_profile()")).rejects.toThrow(/permission denied/);
-    await expect(as(null, "select save_profile('test-code', '{}'::jsonb)")).rejects.toThrow(/permission denied/);
+    await expect(as(null, "select save_profile('{}'::jsonb)")).rejects.toThrow(/permission denied/);
   });
 });
 

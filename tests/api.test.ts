@@ -25,7 +25,7 @@ test("DB 함수의 오류를 Error로 던져 화면이 원인을 알 수 있게 
     taste_ids: [],
   } as const;
 
-  const error = await saveProfile({ ...profile, taste_ids: [] }, "code").catch((e: unknown) => e);
+  const error = await saveProfile({ ...profile, taste_ids: [] }).catch((e: unknown) => e);
 
   expect(error).toBeInstanceOf(Error);
   expect((error as Error).message).toBe("BAD_TASTE_COUNT");
@@ -39,6 +39,17 @@ function stubRpc(result: unknown) {
   });
   return calls;
 }
+
+test("참여 코드가 맞으면 가입할 때 계정 정보에 함께 저장하고, 틀리면 계정을 만들지 않는다", async () => {
+  const { signUp } = await import("@/lib/api");
+  let calls = stubRpc(true);
+  await signUp("tester1", "test-password", " test-code ").catch(() => {}); // 가짜 응답에는 세션이 없다
+  expect(calls[1]).toMatchObject({ path: "/auth/v1/signup", body: { data: { join_code: "test-code" } } });
+
+  calls = stubRpc(false);
+  await expect(signUp("tester1", "test-password", "wrong")).rejects.toThrow("BAD_JOIN_CODE");
+  expect(calls).toHaveLength(1);
+});
 
 test("매칭 신청, 취소, 모임 확인은 각각의 DB 함수를 부른다", async () => {
   const { cancelMatch, confirmMeeting, requestMatch } = await import("@/lib/api");

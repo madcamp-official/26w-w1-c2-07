@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getTastes, saveProfile } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { clearJoinCode, getJoinCode } from "@/lib/join-code";
 import type { ProfileInput, Taste } from "@/lib/types";
 
 const MBTI_TYPES = ["E", "I"].flatMap((a) =>
@@ -26,7 +25,6 @@ type Props = { profile: ProfileInput | null; onSaved: () => void };
 export function ProfileForm({ profile, onSaved }: Props) {
   const [tastes, setTastes] = useState<Taste[] | null>(null);
   const [tasteIds, setTasteIds] = useState<number[]>(profile?.taste_ids ?? []);
-  const [askJoinCode, setAskJoinCode] = useState(() => !profile && !getJoinCode());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -48,25 +46,18 @@ export function ProfileForm({ profile, onSaved }: Props) {
     setError("");
     setSaving(true);
     try {
-      await saveProfile(
-        {
-          name: text("name"),
-          age: Number(text("age")),
-          class_no: Number(text("class_no")),
-          mbti: text("mbti") || null,
-          gender: text("gender") as ProfileInput["gender"],
-          gender_preference: text("gender_preference") as ProfileInput["gender_preference"],
-          preferred_mbti: MBTI_AXES.map((axis) => text(`prefer_${axis}`) || "_").join(""),
-          taste_ids: tasteIds,
-        },
-        profile ? null : askJoinCode ? text("join_code") : getJoinCode(),
-      );
+      await saveProfile({
+        name: text("name"),
+        age: Number(text("age")),
+        class_no: Number(text("class_no")),
+        mbti: text("mbti") || null,
+        gender: text("gender") as ProfileInput["gender"],
+        gender_preference: text("gender_preference") as ProfileInput["gender_preference"],
+        preferred_mbti: MBTI_AXES.map((axis) => text(`prefer_${axis}`) || "_").join(""),
+        taste_ids: tasteIds,
+      });
       onSaved();
     } catch (e) {
-      if (e instanceof Error && e.message === "BAD_JOIN_CODE") {
-        clearJoinCode();
-        setAskJoinCode(true);
-      }
       setError(errorText(e));
       setSaving(false);
     }
@@ -191,13 +182,6 @@ export function ProfileForm({ profile, onSaved }: Props) {
             </div>
           </fieldset>
         ))}
-
-      {askJoinCode && (
-        <label className="field">
-          참여 코드
-          <input name="join_code" className="input" required autoComplete="off" />
-        </label>
-      )}
 
       <p className="text-sm text-gray-600">이름, 나이, 분반, MBTI는 매칭된 그룹원에게 보여요.</p>
       {error && (

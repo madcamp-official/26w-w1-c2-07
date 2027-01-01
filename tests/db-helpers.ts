@@ -5,7 +5,7 @@ import { beforeAll, beforeEach } from "vitest";
 // Supabase가 기본으로 제공하는 역할, 계정 테이블, 함수를 흉내 낸다.
 export const SUPABASE_STUB = `
   create role anon; create role authenticated; create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated;
@@ -33,11 +33,17 @@ export async function as<T = Record<string, unknown>>(n: number | null, sql: str
     await db.exec("reset role");
   }
 }
-export const saveJson = (n: number, profile: Record<string, unknown>, code: string | null = null) =>
-  as(n, "select save_profile($1, $2::jsonb)", [code, JSON.stringify(profile)]);
+export const saveJson = (n: number, profile: Record<string, unknown>) =>
+  as(n, "select save_profile($1::jsonb)", [JSON.stringify(profile)]);
+// 가입할 때 입력한 참여 코드를 바꾼다.
+export const setSignupCode = (n: number, code: string | null) =>
+  db.query("update auth.users set raw_user_meta_data = jsonb_build_object('join_code', $2::text) where id = $1", [
+    uid(n),
+    code,
+  ]);
 export const getProfile = async (n: number) =>
   (await as<{ profile: unknown }>(n, "select get_my_profile() as profile"))[0].profile;
-export const save = (n: number, over: Record<string, unknown> = {}, code: string | null = "test-code") =>
+export const save = (n: number, over: Record<string, unknown> = {}) =>
   saveJson(
     n,
     {
@@ -51,7 +57,6 @@ export const save = (n: number, over: Record<string, unknown> = {}, code: string
       taste_ids: TASTES,
       ...over,
     },
-    code,
   );
 export const request = async (n: number) =>
   (await as<{ room: string | null }>(n, "select request_match() as room"))[0].room;
@@ -84,13 +89,17 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0004_age_in_profiles.sql"));
     await db.exec(readSql("migrations/0005_score_matching.sql"));
     await db.exec(readSql("migrations/0006_three_classes.sql"));
+    await db.exec(readSql("migrations/0007_join_code_at_signup.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);
 
   beforeEach(async () => {
     await db.exec("truncate auth.users, rooms cascade");
-    for (let n = 1; n <= 9; n++) await db.query("insert into auth.users values ($1)", [uid(n)]);
+    for (let n = 1; n <= 9; n++) {
+      await db.query("insert into auth.users (id) values ($1)", [uid(n)]);
+      await setSignupCode(n, "test-code");
+    }
     for (let n = 1; n <= 8; n++) await save(n); // 9번은 프로필이 없다
   });
 }

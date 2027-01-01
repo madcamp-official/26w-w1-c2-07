@@ -1,4 +1,3 @@
-import { clearJoinCode, keepJoinCode } from "./join-code";
 import { toLoginEmail } from "./login-id";
 import { clearNotice } from "./match-notice";
 import { supabase } from "./supabase";
@@ -14,9 +13,9 @@ export async function signUp(loginId: string, password: string, joinCode: string
   if (codeError) throw new Error(codeError.message);
   if (!codeOk) throw new Error("BAD_JOIN_CODE");
 
-  const { error } = await supabase.auth.signUp({ email, password });
+  // 처음 프로필을 저장할 때 DB가 계정에 저장된 코드를 다시 확인한다.
+  const { error } = await supabase.auth.signUp({ email, password, options: { data: { join_code: code } } });
   if (error) throw new Error(error.message);
-  keepJoinCode(code);
 }
 
 export async function signIn(loginId: string, password: string): Promise<void> {
@@ -25,7 +24,6 @@ export async function signIn(loginId: string, password: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  clearJoinCode();
   clearNotice();
   const { error } = await supabase.auth.signOut({ scope: "local" }); // 이 기기에서만 로그아웃
   if (error) throw new Error(error.message);
@@ -61,10 +59,9 @@ export async function getMyProfile(): Promise<ProfileInput | null> {
   return data as ProfileInput | null;
 }
 
-export async function saveProfile(input: ProfileInput, joinCode: string | null): Promise<void> {
-  const { error } = await supabase.rpc("save_profile", { p_join_code: joinCode, p_profile: input });
+export async function saveProfile(input: ProfileInput): Promise<void> {
+  const { error } = await supabase.rpc("save_profile", { p_profile: input });
   if (error) throw new Error(error.message);
-  clearJoinCode();
 }
 
 export async function getMatchStatus(): Promise<MatchStatus> {
