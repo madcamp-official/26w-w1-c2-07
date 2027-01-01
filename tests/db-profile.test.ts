@@ -71,7 +71,7 @@ describe("프로필 JSON", () => {
   test("필수 항목이 빠지거나 범위를 벗어나면 거부하고 기존 프로필을 유지한다", async () => {
     const before = await getProfile(1);
     await expect(saveJson(1, { ...profile, class_no: undefined })).rejects.toThrow(/not-null/);
-    await expect(saveJson(1, { ...profile, class_no: 11 })).rejects.toThrow(/check constraint/);
+    await expect(saveJson(1, { ...profile, class_no: 4 })).rejects.toThrow(/check constraint/);
     await expect(saveJson(1, { ...profile, name: "  " })).rejects.toThrow(/check constraint/);
     await expect(saveJson(1, { ...profile, gender: null })).rejects.toThrow(/check constraint/);
     await expect(saveJson(1, { ...profile, gender_preference: undefined })).rejects.toThrow(/check constraint/);

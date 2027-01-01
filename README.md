@@ -119,7 +119,7 @@
 |---|---|---|
 | 이름 | 필수, 1~20자 | 같은 방 사람 |
 | 나이 | 필수, 15~100 | 같은 방 사람 |
-| 분반 | 필수, 1~10 | 같은 방 사람 |
+| 분반 | 필수, 1~3 | 같은 방 사람 |
 | MBTI | 16개 유형 또는 "모름" | 같은 방 사람 |
 | 취향 | 6개 분야의 항목 중 정확히 5개. 직접 입력은 받지 않음 | 2명 이상 겹친 취향만 같은 방 사람에게 표시 |
 | 성별 | 필수, 남 또는 여 | 본인 |
@@ -321,7 +321,7 @@ erDiagram
 | `id` | 사용자. 계정(`auth.users.id`)과 같은 값 | 계정을 삭제하면 프로필도 삭제 |
 | `name` | 이름 | 필수, 1~20자 |
 | `age` | 나이 | 필수, 15~100 |
-| `class_no` | 분반 | 필수, 1~10 |
+| `class_no` | 분반 | 필수, 1~3 |
 | `mbti` | 본인의 MBTI | 16가지 중 하나, 모르면 `null` |
 | `gender` | 성별. 본인만 조회 | 필수, `male` 또는 `female` |
 | `gender_preference` | 성별 선호. 본인만 조회 | 필수, `same`(동성만) 또는 `any`(상관없음) |
@@ -398,7 +398,7 @@ create table profiles (
   id       uuid primary key references auth.users(id) on delete cascade,
   name     text not null check (char_length(name) between 1 and 20),
   age      int  not null check (age between 15 and 100),
-  class_no int  not null check (class_no between 1 and 10),
+  class_no int  not null check (class_no between 1 and 3),
   mbti     text check (mbti ~ '^[EI][NS][TF][JP]$'),
   -- 아래는 본인만 조회
   gender            text not null check (gender in ('male', 'female')),

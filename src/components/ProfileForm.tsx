@@ -9,7 +9,7 @@ import type { ProfileInput, Taste } from "@/lib/types";
 const MBTI_TYPES = ["E", "I"].flatMap((a) =>
   ["N", "S"].flatMap((b) => ["F", "T"].flatMap((c) => ["J", "P"].map((d) => a + b + c + d))),
 );
-const CLASS_NUMBERS = Array.from({ length: 10 }, (_, i) => i + 1);
+const CLASS_NUMBERS = [1, 2, 3];
 const CATEGORIES = [
   { key: "sports", label: "운동/액티비티" },
   { key: "culture", label: "문화/예술" },

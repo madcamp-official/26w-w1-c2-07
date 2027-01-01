@@ -89,10 +89,14 @@ describe("매칭", () => {
     expect(await roomScore()).toBeCloseTo(64.83, 2);
   });
 
-  test("모두 다른 분반이면 2개만 겹쳐도 58.5점으로 매칭한다", async () => {
-    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share2(n), class_no: n });
+  test("기준치 55점: 세 분반에서 2·1·1명은 2개 겹치면 대기, 3개 겹치면 67.17점으로 매칭한다", async () => {
+    const classNo = (n: number) => (n % 3) + 1;
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share2(n), class_no: classNo(n) });
+    expect(await requestAll(1, 2, 3, 4)).toBeNull();
+    for (const n of [1, 2, 3, 4]) await as(n, "select cancel_match()");
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share3(n), class_no: classNo(n) });
     expect(await requestAll(1, 2, 3, 4)).toBeTruthy();
-    expect(await roomScore()).toBeCloseTo(58.5, 2);
+    expect(await roomScore()).toBeCloseTo(67.17, 2);
   });
 
   test("7명이 기다리다가 1명이 들어오면 그 사람과 가장 잘 맞는 4명만 매칭된다", async () => {

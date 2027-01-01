@@ -83,6 +83,7 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0003_check_join_code.sql"));
     await db.exec(readSql("migrations/0004_age_in_profiles.sql"));
     await db.exec(readSql("migrations/0005_score_matching.sql"));
+    await db.exec(readSql("migrations/0006_three_classes.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);
