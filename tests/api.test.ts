@@ -90,6 +90,13 @@ test("채팅방의 공통 취향과 그룹원을 불러온다", async () => {
   });
 });
 
+test("매칭 성공 창에 보여줄 공통 취향의 이름만 불러온다", async () => {
+  const { getCommonTastes } = await import("@/lib/api");
+  const calls = stubRpc([{ id: 2, category: "sports", name: "러닝" }, { id: 27, category: "food", name: "한식" }]);
+  expect(await getCommonTastes("r1")).toEqual(["러닝", "한식"]);
+  expect(calls).toEqual([{ path: "/rest/v1/rpc/common_tastes", body: { p_room_id: "r1" } }]);
+});
+
 test("그룹원이 아니거나 주소가 잘못된 방은 null을 돌려준다", async () => {
   const { getRoom } = await import("@/lib/api");
   stubRpc([]);

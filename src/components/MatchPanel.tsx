@@ -110,6 +110,7 @@ export function MatchPanel() {
       )}
       {noticeRoom && (
         <MatchNotice
+          roomId={noticeRoom}
           onEnter={() => {
             closeNotice(noticeRoom);
             router.push(`/rooms/${noticeRoom}`);
