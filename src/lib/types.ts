@@ -1,4 +1,5 @@
 export type TasteCategory = "sports" | "culture" | "indoor" | "fandom" | "growth" | "food";
+export const TASTE_COUNT = 5; // 프로필에서 골라야 하는 취향 수. DB도 같은 수를 검사한다.
 export type Taste = { id: number; category: TasteCategory; name: string };
 
 export type MatchStatus = {

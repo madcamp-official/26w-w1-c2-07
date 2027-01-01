@@ -1,5 +1,19 @@
 import { describe, expect, test } from "vitest";
-import { as, confirm, openRoom, request, requestAll, roomScore, save, score, status, setupDatabase } from "./db-helpers";
+import {
+  as,
+  confirm,
+  db,
+  openRoom,
+  readSql,
+  request,
+  requestAll,
+  roomScore,
+  save,
+  score,
+  setupDatabase,
+  status,
+  uid,
+} from "./db-helpers";
 
 setupDatabase();
 
@@ -63,6 +77,26 @@ describe("매칭", () => {
     await openRoom();
     expect(await request(5)).toBeNull();
     expect(await status(5)).toMatchObject({ state: "waiting", waiting_count: 1 });
+  });
+
+  const removeTaste = (n: number) =>
+    db.query("delete from profile_tastes where user_id = $1 and taste_id = 1", [uid(n)]);
+
+  test("취향이 5개가 아니면 신청할 수 없고, 다시 5개를 고르면 신청할 수 있다", async () => {
+    await requestAll(1, 2, 3);
+    await removeTaste(4);
+    await expect(request(4)).rejects.toThrow("BAD_TASTE_COUNT");
+    expect(await status(4)).toMatchObject({ state: "idle", waiting_count: 3 });
+    await save(4);
+    expect(await request(4)).toBeTruthy();
+  });
+
+  test("0009는 취향이 5개가 아닌 대기자만 대기를 푼다", async () => {
+    await requestAll(1, 2);
+    await removeTaste(1);
+    await db.exec(readSql("migrations/0009_require_five_tastes.sql"));
+    expect(await status(1)).toMatchObject({ state: "idle", waiting_count: 1 });
+    expect((await status(2)).state).toBe("waiting");
   });
 
   test("취소한 사람은 매칭하지 않는다", async () => {

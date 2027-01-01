@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getTastes, saveProfile } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import type { ProfileInput, Taste } from "@/lib/types";
+import { TASTE_COUNT, type ProfileInput, type Taste } from "@/lib/types";
 
 const MBTI_TYPES = ["E", "I"].flatMap((a) =>
   ["N", "S"].flatMap((b) => ["F", "T"].flatMap((c) => ["J", "P"].map((d) => a + b + c + d))),
@@ -17,7 +17,6 @@ const CATEGORIES = [
   { key: "growth", label: "자기계발/캠프" },
   { key: "food", label: "음식" },
 ] as const;
-const TASTE_COUNT = 5;
 const MBTI_AXES = ["EI", "SN", "FT", "JP"];
 
 type Props = { profile: ProfileInput | null; onSaved: () => void };

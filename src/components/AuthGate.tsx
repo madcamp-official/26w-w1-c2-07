@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { getMyProfile, isSignedIn, onSignedOut } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import type { ProfileInput } from "@/lib/types";
+import { TASTE_COUNT, type ProfileInput } from "@/lib/types";
 
 type State =
   | { status: "loading" }
@@ -16,7 +16,7 @@ type Props = {
   children: (profile: ProfileInput | null) => ReactNode;
 };
 
-// 로그인하지 않았으면 /login, 프로필이 없으면 /profile로 보낸다.
+// 로그인하지 않았으면 /login, 프로필이 없거나 다 채워지지 않았으면 /profile로 보낸다.
 export function AuthGate({ allowNoProfile = false, children }: Props) {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
@@ -33,8 +33,9 @@ export function AuthGate({ allowNoProfile = false, children }: Props) {
         }
         const profile = await getMyProfile();
         if (!active) return;
-        // 성별을 받기 전에 만든 프로필도 다시 작성하게 한다.
-        if (!profile?.gender && !allowNoProfile) router.replace("/profile");
+        // 성별을 받기 전에 만들었거나, 취향 목록이 바뀌어 취향이 5개가 아닌 프로필도 다시 작성하게 한다.
+        const complete = profile?.gender && profile.taste_ids.length === TASTE_COUNT;
+        if (!complete && !allowNoProfile) router.replace("/profile");
         else setState({ status: "ready", profile });
       } catch (error) {
         if (active) setState({ status: "error", message: errorText(error) });

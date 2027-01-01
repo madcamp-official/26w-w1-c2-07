@@ -91,6 +91,7 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0006_three_classes.sql"));
     await db.exec(readSql("migrations/0007_join_code_at_signup.sql"));
     await db.exec(readSql("migrations/0008_trim_tastes.sql"));
+    await db.exec(readSql("migrations/0009_require_five_tastes.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);
