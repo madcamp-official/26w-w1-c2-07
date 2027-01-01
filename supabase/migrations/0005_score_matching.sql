@@ -239,7 +239,7 @@ begin
   if jsonb_typeof(p_profile -> 'taste_ids') = 'array' then
     v_taste_ids := array(select distinct t::int from jsonb_array_elements_text(p_profile -> 'taste_ids') t);
   end if;
-  if coalesce(cardinality(v_taste_ids), 0) not between 3 and 5 then raise exception 'BAD_TASTE_COUNT'; end if;
+  if coalesce(cardinality(v_taste_ids), 0) <> 5 then raise exception 'BAD_TASTE_COUNT'; end if;
 
   perform public.lock_matching();
   insert into public.profiles (id, name, age, class_no, mbti, gender, gender_preference, preferred_mbti)

@@ -74,7 +74,7 @@ test("0005를 적용해도 기존 계정과 대화는 남고, 프로필을 다�
   await expect(old.query("select request_match()")).rejects.toThrow("NO_PROFILE");
   await old.query(`select save_profile(null, jsonb_build_object(
     'name', '기존', 'age', 20, 'class_no', 1, 'gender', 'male', 'gender_preference', 'any',
-    'preferred_mbti', '____', 'taste_ids', (select jsonb_agg(id) from (select id from tastes limit 3) t)))`);
+    'preferred_mbti', '____', 'taste_ids', (select jsonb_agg(id) from (select id from tastes limit 5) t)))`);
   expect((await old.query("select request_match() as room")).rows).toEqual([{ room: null }]);
   await old.close();
 }, 30_000);

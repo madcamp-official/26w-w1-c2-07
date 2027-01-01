@@ -14,11 +14,11 @@ describe("프로필", () => {
     expect(await getProfile(1)).toMatchObject({ name: "새이름" });
   });
 
-  test("취향은 3~5개만 저장하고, 같은 취향은 한 번만 센다", async () => {
-    for (const taste_ids of [[1, 2], [1, 2, 2], [1, 2, 3, 4, 5, 6], [], null, undefined]) {
+  test("취향은 정확히 5개만 저장하고, 같은 취향은 한 번만 센다", async () => {
+    for (const taste_ids of [[1, 2, 3, 4], [1, 2, 3, 4, 4], [1, 2, 3, 4, 5, 6], [], null, undefined]) {
       await expect(save(1, { taste_ids })).rejects.toThrow("BAD_TASTE_COUNT");
     }
-    await save(1, { taste_ids: [1, 2, 3, 4, 5] });
+    await save(1, { taste_ids: [1, 2, 3, 4, 5, 5] });
     expect(await getProfile(1)).toMatchObject({ taste_ids: [1, 2, 3, 4, 5] });
   });
 });
@@ -51,7 +51,7 @@ describe("프로필 JSON", () => {
     gender: "female",
     gender_preference: "same",
     preferred_mbti: "E__P",
-    taste_ids: [2, 9, 30],
+    taste_ids: [2, 9, 14, 30, 31],
   };
 
   test("저장한 프로필을 같은 JSON 모양으로 돌려받는다", async () => {

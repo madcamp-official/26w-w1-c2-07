@@ -18,8 +18,7 @@ const CATEGORIES = [
   { key: "growth", label: "자기계발/캠프" },
   { key: "food", label: "음식" },
 ] as const;
-const MIN_TASTES = 3;
-const MAX_TASTES = 5;
+const TASTE_COUNT = 5;
 const MBTI_AXES = ["EI", "SN", "FT", "JP"];
 
 type Props = { profile: ProfileInput | null; onSaved: () => void };
@@ -42,8 +41,8 @@ export function ProfileForm({ profile, onSaved }: Props) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
-    if (tasteIds.length < MIN_TASTES) {
-      setError(`취향을 ${MIN_TASTES}~${MAX_TASTES}개 골라주세요.`);
+    if (tasteIds.length !== TASTE_COUNT) {
+      setError(`취향 ${TASTE_COUNT}개를 골라주세요.`);
       return;
     }
     setError("");
@@ -167,7 +166,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
       </fieldset>
 
       <p className="text-sm font-medium" aria-live="polite">
-        취향 {MIN_TASTES}~{MAX_TASTES}개 선택 ({tasteIds.length}/{MAX_TASTES})
+        취향 {TASTE_COUNT}개 선택 ({tasteIds.length}/{TASTE_COUNT})
       </p>
       {!tastes && !error && <p role="status">취향 목록을 불러오는 중...</p>}
       {tastes &&
@@ -183,7 +182,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
                       type="checkbox"
                       className="sr-only"
                       checked={tasteIds.includes(taste.id)}
-                      disabled={tasteIds.length >= MAX_TASTES && !tasteIds.includes(taste.id)}
+                      disabled={tasteIds.length >= TASTE_COUNT && !tasteIds.includes(taste.id)}
                       onChange={() => toggleTaste(taste.id)}
                     />
                     {taste.name}

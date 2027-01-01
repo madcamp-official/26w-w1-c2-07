@@ -5,16 +5,16 @@ setupDatabase();
 
 describe("두 사람의 점수", () => {
   test("문서의 계산 예시와 같다", async () => {
-    await save(1, { taste_ids: [1, 2, 7, 29], mbti: "INFP", preferred_mbti: "E_F_" });
-    await save(2, { taste_ids: [1, 2, 7, 30], mbti: "ENTP", preferred_mbti: "___P" });
-    await save(3, { taste_ids: [1, 3, 8, 30], mbti: "ENTP", preferred_mbti: "___P", class_no: 2 });
-    expect(await score(1, 2)).toBeCloseTo(62.5);
-    expect(await score(1, 3)).toBeCloseTo(50);
-    expect(await score(3, 1)).toBeCloseTo(50);
+    await save(1, { taste_ids: [1, 2, 7, 12, 29], mbti: "INFP", preferred_mbti: "E_F_" });
+    await save(2, { taste_ids: [1, 2, 7, 12, 30], mbti: "ENTP", preferred_mbti: "___P" });
+    await save(3, { taste_ids: [1, 3, 8, 12, 30], mbti: "ENTP", preferred_mbti: "___P", class_no: 2 });
+    expect(await score(1, 2)).toBeCloseTo(65.75);
+    expect(await score(1, 3)).toBeCloseTo(59.75);
+    expect(await score(3, 1)).toBeCloseTo(59.75);
   });
 
   test("취향이 전혀 겹치지 않으면 분반과 MBTI 점수만 남는다", async () => {
-    await save(2, { taste_ids: [12, 18, 23], class_no: 2 });
+    await save(2, { taste_ids: [18, 19, 23, 24, 25], class_no: 2 });
     expect(await score(1, 2)).toBeCloseTo(22.5);
   });
 
@@ -34,8 +34,9 @@ describe("두 사람의 점수", () => {
 });
 
 describe("매칭", () => {
-  // 두 사람마다 취향 4개 중 2개가 겹치고 대분류는 같은 프로필
-  const half = (n: number) => [1, 29, 2 + (n % 5), 30 + (n % 9)];
+  // 1~4번끼리 3개 또는 2개가 겹치고 대분류는 같은 취향
+  const share3 = (n: number) => [1, 7, 29, 2 + n, 29 + n];
+  const share2 = (n: number) => [1, 29, 2 + n, 29 + n, 33 + n];
 
   test("4명이 모이기 전에는 기다리고, 4번째 신청에 바로 방이 열린다", async () => {
     expect(await requestAll(1, 2, 3)).toBeNull();
@@ -48,7 +49,7 @@ describe("매칭", () => {
     const messages = await as<{ user_id: string | null; body: string }>(1, "select * from messages");
     expect(messages).toHaveLength(1);
     expect(messages[0].user_id).toBeNull();
-    expect(messages[0].body).toMatch(/^공통 취향: 헬스, 영화\/드라마, 한식!/);
+    expect(messages[0].body).toMatch(/^공통 취향: 헬스, 러닝, 영화\/드라마, 게임, 한식!/);
   });
 
   test("여러 번 신청해도 한 명으로 세고, 매칭된 사람은 같은 방을 받는다", async () => {
@@ -71,35 +72,46 @@ describe("매칭", () => {
     expect(await status(1)).toMatchObject({ state: "idle", waiting_count: 3 });
   });
 
-  test("기준치 55점: 두 분반 2명씩은 58.33점으로 매칭, 모두 같은 분반은 45점으로 대기", async () => {
-    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: half(n) });
+  test("기준치 55점: 모두 같은 분반에 3개씩 겹치면 51.5점으로 대기한다", async () => {
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share3(n) });
     expect(await requestAll(1, 2, 3, 4)).toBeNull();
-    await save(1, { taste_ids: half(1), class_no: 2 });
-    expect((await status(1)).state).toBe("waiting");
-    await save(2, { taste_ids: half(2), class_no: 2 }); // 대기 중 수정하면 다시 검사한다
+    await save(1, { taste_ids: share3(1), class_no: 2 }); // 대기 중 수정하면 다시 검사한다
     expect((await status(1)).state).toBe("matched");
-    expect(await roomScore()).toBeCloseTo(58.33, 2);
+    expect(await roomScore()).toBeCloseTo(60.5, 2);
   });
 
-  test("7명이 기다리다가 1명이 들어오면 그 사람을 포함한 4명만 매칭된다", async () => {
-    for (const n of [1, 2, 3]) await save(n, { taste_ids: half(n) });
-    await save(4, { taste_ids: [1, 29, 8, 13] });
-    await save(5, { taste_ids: [1, 29, 9, 14] });
-    await save(6, { taste_ids: [1, 29, 10, 15] });
-    await save(7, { taste_ids: [1, 29, 11, 16] });
+  test("기준치 55점: 두 분반 2명씩은 2개 겹치면 대기, 3개 겹치면 64.83점으로 매칭한다", async () => {
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share2(n), class_no: n <= 2 ? 1 : 2 });
+    expect(await requestAll(1, 2, 3, 4)).toBeNull();
+    for (const n of [1, 2, 3, 4]) await as(n, "select cancel_match()");
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share3(n), class_no: n <= 2 ? 1 : 2 });
+    expect(await requestAll(1, 2, 3, 4)).toBeTruthy();
+    expect(await roomScore()).toBeCloseTo(64.83, 2);
+  });
+
+  test("모두 다른 분반이면 2개만 겹쳐도 58.5점으로 매칭한다", async () => {
+    for (const n of [1, 2, 3, 4]) await save(n, { taste_ids: share2(n), class_no: n });
+    expect(await requestAll(1, 2, 3, 4)).toBeTruthy();
+    expect(await roomScore()).toBeCloseTo(58.5, 2);
+  });
+
+  test("7명이 기다리다가 1명이 들어오면 그 사람과 가장 잘 맞는 4명만 매칭된다", async () => {
+    for (const n of [1, 2, 3]) await save(n, { taste_ids: share3(n) });
+    for (const n of [4, 5, 6, 7]) await save(n, { taste_ids: [1, 7, 29, 4 + n, 9 + n] });
     expect(await requestAll(1, 2, 3, 4, 5, 6, 7)).toBeNull();
     expect((await status(1)).waiting_count).toBe(7);
 
-    await save(8, { taste_ids: [1, 29, 3, 4], class_no: 2 });
+    await save(8, { taste_ids: share3(1), class_no: 2 }); // 1번과 취향이 모두 같다
     const room = await request(8);
     expect(room).toBeTruthy();
     expect(await as(8, "select * from room_members")).toHaveLength(4);
     expect(await status(8)).toMatchObject({ state: "matched", waiting_count: 4, room_id: room });
+    expect(await status(1)).toMatchObject({ state: "matched", room_id: room });
   });
 
-  test("점수가 가장 높은 조합을 고른다", async () => {
-    // 1, 2번은 먼저 신청했지만 덜 맞고, 동성만 원한다
-    for (const n of [1, 2]) await save(n, { taste_ids: [1, 7, 30], gender_preference: "same" });
+  test("성별 조건에 맞는 조합만 고른다", async () => {
+    // 1, 2번은 먼저 신청했지만 동성만 원한다
+    for (const n of [1, 2]) await save(n, { gender_preference: "same" });
     await save(3, { gender: "female" });
     await save(4, { gender: "female" });
     await save(5, { gender: "female" });

@@ -14,7 +14,7 @@ export const SUPABASE_STUB = `
   create publication supabase_realtime;
 `;
 // seed.sql의 취향 번호: 1~6 운동, 7~11 문화, 12~17 실내, 18~22 관람, 23~28 자기계발, 29~38 음식
-export const TASTES = [1, 7, 29];
+export const TASTES = [1, 2, 7, 12, 29];
 // 0005 이전의 취향 목록
 export const OLD_TASTE = "insert into tastes (category, name) values ('hobby', '운동');";
 
