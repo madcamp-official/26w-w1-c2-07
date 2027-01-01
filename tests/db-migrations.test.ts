@@ -78,3 +78,25 @@ test("0005를 적용해도 기존 계정과 대화는 남고, 프로필을 다�
   expect((await old.query("select request_match() as room")).rows).toEqual([{ room: null }]);
   await old.close();
 }, 30_000);
+
+test("0008은 뺀 취향만 지우고 나머지 선택은 남긴다", async () => {
+  const old = new PGlite();
+  await old.exec(SUPABASE_STUB);
+  for (const file of ["0001_init", "0002_profile_json", "0003_check_join_code", "0004_age_in_profiles", "0005_score_matching"]) {
+    await old.exec(readSql(`migrations/${file}.sql`));
+  }
+  await old.exec(`
+    insert into tastes (category, name) values
+      ('growth', '코딩/개발'), ('growth', '스터디'), ('food', '분식/야식'), ('food', '한식');
+    insert into auth.users (id) values ('${uid(1)}');
+    insert into profiles (id, name, age, class_no, gender, gender_preference)
+      values ('${uid(1)}', '기존', 20, 1, 'male', 'any');
+    insert into profile_tastes (user_id, taste_id) select '${uid(1)}', id from tastes;
+  `);
+  await old.exec(readSql("migrations/0008_trim_tastes.sql"));
+  const { rows } = await old.query(
+    "select t.name from profile_tastes pt join tastes t on t.id = pt.taste_id order by t.id",
+  );
+  expect(rows).toEqual([{ name: "분식" }, { name: "한식" }]);
+  await old.close();
+}, 30_000);

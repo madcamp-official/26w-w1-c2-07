@@ -13,8 +13,8 @@ export const SUPABASE_STUB = `
   alter default privileges in schema public grant all on tables to anon, authenticated;
   create publication supabase_realtime;
 `;
-// seed.sql의 취향 번호: 1~6 운동, 7~11 문화, 12~17 실내, 18~22 관람, 23~28 자기계발, 29~38 음식
-export const TASTES = [1, 2, 7, 12, 29];
+// seed.sql의 취향 번호: 1~6 운동, 7~11 문화, 12~17 실내, 18~22 관람, 23~26 자기계발, 27~36 음식
+export const TASTES = [1, 2, 7, 12, 27];
 // 0005 이전의 취향 목록
 export const OLD_TASTE = "insert into tastes (category, name) values ('hobby', '운동');";
 
@@ -90,6 +90,7 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0005_score_matching.sql"));
     await db.exec(readSql("migrations/0006_three_classes.sql"));
     await db.exec(readSql("migrations/0007_join_code_at_signup.sql"));
+    await db.exec(readSql("migrations/0008_trim_tastes.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);

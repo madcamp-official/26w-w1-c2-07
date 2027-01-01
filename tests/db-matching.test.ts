@@ -35,8 +35,8 @@ describe("두 사람의 점수", () => {
 
 describe("매칭", () => {
   // 1~4번끼리 3개 또는 2개가 겹치고 대분류는 같은 취향
-  const share3 = (n: number) => [1, 7, 29, 2 + n, 29 + n];
-  const share2 = (n: number) => [1, 29, 2 + n, 29 + n, 33 + n];
+  const share3 = (n: number) => [1, 7, 27, 2 + n, 27 + n];
+  const share2 = (n: number) => [1, 27, 2 + n, 27 + n, 31 + n];
 
   test("4명이 모이기 전에는 기다리고, 4번째 신청에 바로 방이 열린다", async () => {
     expect(await requestAll(1, 2, 3)).toBeNull();
@@ -101,7 +101,7 @@ describe("매칭", () => {
 
   test("7명이 기다리다가 1명이 들어오면 그 사람과 가장 잘 맞는 4명만 매칭된다", async () => {
     for (const n of [1, 2, 3]) await save(n, { taste_ids: share3(n) });
-    for (const n of [4, 5, 6, 7]) await save(n, { taste_ids: [1, 7, 29, 4 + n, 9 + n] });
+    for (const n of [4, 5, 6, 7]) await save(n, { taste_ids: [1, 7, 27, 4 + n, 9 + n] });
     expect(await requestAll(1, 2, 3, 4, 5, 6, 7)).toBeNull();
     expect((await status(1)).waiting_count).toBe(7);
 
