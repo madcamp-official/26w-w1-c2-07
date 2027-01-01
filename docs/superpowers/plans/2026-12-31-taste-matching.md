@@ -102,6 +102,7 @@ export type Room = { id: string; tasteName: string; members: Member[] }
 **Interfaces:**
 - 변경: 적용 후 `0002_profile_json.sql`에서 학번을 없애고 `save_profile(p_join_code, p_profile)`과 `get_my_profile()`을 JSON 방식으로 바꿨다. 아래 `0001` SQL은 최초 버전이다.
 - 추가: `0003_check_join_code.sql`의 `check_join_code(p_join_code)`는 로그인 전에도 호출할 수 있고 `true` 또는 `false`를 돌려준다.
+- 변경: `0004_age_in_profiles.sql`에서 나이를 `profiles`로 옮기고 `profile_private`을 없앴다.
 - Produces: `save_profile`, `get_my_profile`, `check_join_code`, `join_taste`, `cancel_taste`, `my_taste_status` (인자와 응답은 README의 API 문서와 같다)
 - 오류 메시지: `NOT_SIGNED_IN`, `BAD_JOIN_CODE`, `NO_TASTE`, `TASTE_NOT_IN_PROFILE`
 
@@ -135,7 +136,7 @@ create publication supabase_realtime;
 | 비그룹원의 메시지 조회 / 전송 | 0건 / 권한 오류 |
 | `user_id`를 지정해 메시지 전송 | 권한 오류 |
 | 공백만 있는 메시지 | 오류 |
-| 다른 사람의 `profile_private` 조회 | 0건 |
+| `profiles`의 `age` 직접 조회 | 권한 오류 |
 | `camp_settings` 조회, 로그인 없이 `profiles` 조회 | 권한 오류 |
 
 - [ ] **Step 3:** `npx vitest run tests/db.test.ts`를 실행해 실패하는지 확인한다.

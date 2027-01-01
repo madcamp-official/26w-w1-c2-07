@@ -224,7 +224,6 @@
 ```mermaid
 erDiagram
   auth_users ||--o| profiles : "계정"
-  profiles ||--|| profile_private : "비공개 정보"
   profiles ||--o{ profile_tastes : "고른 취향"
   tastes ||--o{ profile_tastes : ""
   tastes ||--o{ rooms : "방의 취향"
@@ -239,12 +238,9 @@ erDiagram
   profiles {
     uuid id PK, FK
     text name
+    int age
     int class_no
     text mbti
-  }
-  profile_private {
-    uuid user_id PK, FK
-    int age
   }
   tastes {
     int id PK
@@ -286,8 +282,7 @@ erDiagram
 | 테이블명 | 설명 |
 |---|---|
 | `camp_settings` | 참여 코드. 사용자는 조회 불가 |
-| `profiles` | 이름, 분반, MBTI. 본인과 같은 방 사람만 조회 |
-| `profile_private` | 나이. 본인만 조회 |
+| `profiles` | 이름, 나이, 분반, MBTI. 본인과 같은 방 사람만 조회. 나이는 본인만 조회 |
 | `tastes` | 취향 목록(취미, 음식) |
 | `profile_tastes` | 내가 고른 취향과 매칭 대기 여부 |
 | `rooms` | 취향별 채팅방 |
@@ -305,14 +300,9 @@ create table camp_settings (
 create table profiles (
   id       uuid primary key references auth.users(id) on delete cascade,
   name     text not null check (char_length(name) between 1 and 20),
+  age      int  not null check (age between 15 and 100), -- 본인만 조회
   class_no int  not null check (class_no between 1 and 10),
   mbti     text check (mbti ~ '^[EI][NS][TF][JP]$')
-);
-
--- 본인만 볼 수 있는 정보
-create table profile_private (
-  user_id    uuid primary key references profiles(id) on delete cascade,
-  age        int  not null check (age between 15 and 100)
 );
 
 create table tastes (
@@ -356,7 +346,7 @@ create index on messages (room_id, id);
 ### 설계 규칙
 
 - **아이디는 `auth.users`에 `<아이디>@taste-matching.invalid` 형태로 저장한다.** Supabase의 비밀번호 로그인이 이메일을 기준으로 하기 때문이다. 실제 메일 주소가 아니며 화면에 표시하지 않는다.
-- **나이는 별도 테이블에 둔다.** 같은 방 사람에게 이름을 보여주면서 나이는 숨기기 위해서다.
+- **나이는 `profiles`에 두되 컬럼 권한으로 숨긴다.** 같은 방 사람은 이름, 분반, MBTI만 조회할 수 있고, 본인은 `get_my_profile`로 나이를 확인한다.
 - **프로필은 JSON으로 주고받고, 저장은 컬럼으로 나눠서 한다.** 값의 범위를 DB가 검사하고 취향으로 매칭할 수 있게 하기 위해서다.
 - **대기 여부는 `profile_tastes.requested_at`으로 구분한다.** 값이 있으면 대기 중이고, 매칭되거나 취소하면 `null`이 된다.
 - **방 하나에는 취향 하나만 연결한다.** 한 사람이 같은 취향의 방에 두 번 들어가지 않는 것과 최대 6명 제한은 `join_taste` 함수가 지킨다.
@@ -391,8 +381,7 @@ create index on messages (room_id, id);
 | 테이블 | 조회 | 추가·수정 |
 |---|---|---|
 | `camp_settings` | 불가 | 불가 (SQL Editor에서만 관리) |
-| `profiles` | 본인, 같은 방 사람 | `save_profile`로만 |
-| `profile_private` | 본인 | `save_profile`로만 |
+| `profiles` | 본인, 같은 방 사람 (`age` 제외) | `save_profile`로만 |
 | `tastes` | 로그인한 사람 | 불가 |
 | `profile_tastes` | 본인 | `save_profile`, `join_taste`, `cancel_taste`로만 |
 | `rooms`, `room_members` | 그룹원 | `join_taste`로만 |

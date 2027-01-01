@@ -63,6 +63,7 @@ beforeAll(async () => {
   await db.exec(readSql("migrations/0001_init.sql"));
   await db.exec(readSql("migrations/0002_profile_json.sql"));
   await db.exec(readSql("migrations/0003_check_join_code.sql"));
+  await db.exec(readSql("migrations/0004_age_in_profiles.sql"));
   await db.exec(readSql("seed.sql"));
   await db.exec("insert into camp_settings (join_code) values ('test-code')");
 }, 60_000);
@@ -243,6 +244,32 @@ describe("프로필 JSON", () => {
   }, 30_000);
 });
 
+test("0004를 적용해도 기존 나이가 profiles에 그대로 남는다", async () => {
+  const old = new PGlite();
+  await old.exec(SUPABASE_STUB);
+  for (const file of ["0001_init", "0002_profile_json", "0003_check_join_code"]) {
+    await old.exec(readSql(`migrations/${file}.sql`));
+  }
+  await old.exec(readSql("seed.sql"));
+  await old.exec(`
+    insert into camp_settings (join_code) values ('test-code');
+    insert into auth.users values ('${uid(1)}'), ('${uid(2)}');
+    select set_config('request.jwt.claim.sub', '${uid(1)}', false);
+    select save_profile('test-code', '{"name":"하나","age":21,"class_no":1,"mbti":null,"taste_ids":[1]}');
+    select set_config('request.jwt.claim.sub', '${uid(2)}', false);
+    select save_profile('test-code', '{"name":"둘","age":34,"class_no":2,"mbti":null,"taste_ids":[1]}');
+  `);
+  await old.exec(readSql("migrations/0004_age_in_profiles.sql"));
+  const { rows } = await old.query("select name, age from profiles order by age");
+  expect(rows).toEqual([
+    { name: "하나", age: 21 },
+    { name: "둘", age: 34 },
+  ]);
+  const table = await old.query("select to_regclass('public.profile_private') as name");
+  expect(table.rows).toEqual([{ name: null }]);
+  await old.close();
+}, 30_000);
+
 describe("권한", () => {
   const send = (n: number, room: string, body: string) =>
     as(n, "insert into messages (room_id, body) values ($1, $2)", [room, body]);
@@ -279,7 +306,8 @@ describe("권한", () => {
     await openRoom();
     expect(await as(1, "select id from profiles")).toHaveLength(3);
     expect(await as(7, "select id from profiles")).toHaveLength(1);
-    expect(await as(1, "select user_id from profile_private")).toEqual([{ user_id: uid(1) }]);
+    await expect(as(1, "select age from profiles")).rejects.toThrow(/permission denied/);
+    expect(await getProfile(1)).toMatchObject({ age: 20 });
   });
 
   test("DB 함수를 거치지 않고 방에 직접 들어갈 수 없다", async () => {
