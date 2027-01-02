@@ -11,6 +11,7 @@ import { AppointmentPanel } from "./AppointmentPanel";
 import { LadderPanel } from "./LadderPanel";
 import { MessageInput } from "./MessageInput";
 import { MessageList } from "./MessageList";
+import { RoomNotices, type NoticeKey } from "./RoomNotices";
 import { SettlementPanel } from "./SettlementPanel";
 import { SiteFrame } from "./SiteFrame";
 import { useLadder } from "./useLadder";
@@ -36,6 +37,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [selectedNotice, setSelectedNotice] = useState<NoticeKey>();
   const lastId = useRef<number | undefined>(undefined);
   const entered = useRef(false);
 
@@ -164,9 +166,10 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   const taste = room.commonTastes[0];
   const activePanel = ladder.open ? "ladder" : panel;
 
-  function openPanel(next: Panel | null) {
+  function openPanel(next: Panel | null, notice?: NoticeKey) {
     if (ladder.open) ladder.close();
     setPanel(next);
+    setSelectedNotice(notice);
     if (next === "ladder") ladder.show();
   }
 
@@ -224,7 +227,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
                 appointment={appointment.data}
                 loadError={appointment.error}
                 refresh={appointment.refresh}
-                onNotice={() => openPanel("notice")}
+                onNotice={() => openPanel("notice", "appointment")}
               />
             )}
             {activePanel === "members" && (
@@ -249,10 +252,13 @@ export function ChatRoom({ roomId }: { roomId: string }) {
               </button>
             )}
             {(activePanel === null || activePanel === "notice") && (
-              <>
-                <h3 className="text-lg font-black">현재 공지</h3>
-                <p className="mt-2 text-sm text-muted">공지가 아직 없어요</p>
-              </>
+              <RoomNotices
+                appointment={appointment.data}
+                settlements={settlements.data}
+                error={appointment.error || settlements.error}
+                expanded={selectedNotice}
+                onOpen={activePanel === null ? (notice) => openPanel("notice", notice) : undefined}
+              />
             )}
           </div>
         </aside>
