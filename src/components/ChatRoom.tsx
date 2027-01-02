@@ -9,6 +9,7 @@ import { mergeMessages } from "@/lib/messages";
 import type { Message, Room } from "@/lib/types";
 import { AppointmentPanel } from "./AppointmentPanel";
 import { LadderPanel } from "./LadderPanel";
+import { MeetingPanel } from "./MeetingPanel";
 import { MessageInput } from "./MessageInput";
 import { MessageList } from "./MessageList";
 import { RoomNotices, type NoticeKey } from "./RoomNotices";
@@ -116,6 +117,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   });
 
   async function handleConfirm() {
+    if (confirming) return;
     setConfirming(true);
     try {
       await confirmMeeting(roomId);
@@ -130,38 +132,33 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   if (!room) {
     return (
       <SiteFrame>
-      <main className="site-width grid min-h-[55dvh] flex-1 place-content-center gap-4 py-10 text-center">
-        {error ? (
-          <>
-            <p role="alert">{error}</p>
-            <button type="button" className="btn" onClick={load}>
-              다시 시도
-            </button>
-          </>
-        ) : ended ? (
-          <>
-            <h1 className="text-xl font-bold">만남이 완료됐어요</h1>
-            <p className="text-gray-600">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
-            <Link href="/" className="btn">
-              홈으로 돌아가기
-            </Link>
-          </>
-        ) : room === null ? (
-          <>
-            <h1 className="text-xl font-bold">들어갈 수 없는 방이에요.</h1>
-            <Link href="/" className="btn">
-              홈으로
-            </Link>
-          </>
-        ) : (
-          <p role="status">불러오는 중...</p>
-        )}
-      </main>
+        <main className="site-width grid min-h-[55dvh] flex-1 place-items-center py-10 text-center">
+          <div className="card grid w-full max-w-lg gap-4 p-8">
+            {error ? (
+              <>
+                <p role="alert">{error}</p>
+                <button type="button" className="action" onClick={load}>다시 시도</button>
+              </>
+            ) : ended ? (
+              <>
+                <p className="tag justify-self-center">확인 2/2명</p>
+                <h1 className="text-2xl font-black">만남이 완료됐어요</h1>
+                <p className="text-sm text-muted">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
+                <Link href="/" className="action">홈으로 돌아가기</Link>
+              </>
+            ) : room === null ? (
+              <>
+                <h1 className="text-2xl font-black">들어갈 수 없는 방이에요.</h1>
+                <Link href="/" className="action">홈으로 돌아가기</Link>
+              </>
+            ) : (
+              <p role="status">불러오는 중...</p>
+            )}
+          </div>
+        </main>
       </SiteFrame>
     );
   }
-
-  const met = room.members.some((member) => member.id === myId && member.met);
 
   const taste = room.commonTastes[0];
   const activePanel = ladder.open ? "ladder" : panel;
@@ -258,9 +255,15 @@ export function ChatRoom({ roomId }: { roomId: string }) {
               </>
             )}
             {activePanel === "meeting" && (
-              <button type="button" className="action w-full" disabled={met || confirming} onClick={handleConfirm}>
-                {met ? "모임을 확인했어요" : "만남 완료 확인"}
-              </button>
+              <MeetingPanel
+                members={room.members}
+                me={myId}
+                settlements={settlements.data}
+                settlementError={settlements.error}
+                confirming={confirming}
+                onConfirm={handleConfirm}
+                onBack={() => openPanel(null)}
+              />
             )}
             {(activePanel === null || activePanel === "notice") && (
               <RoomNotices
