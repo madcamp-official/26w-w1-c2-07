@@ -67,10 +67,32 @@ test("매칭 신청, 취소, 모임 확인은 각각의 DB 함수를 부른다",
 
 test("내 매칭 상태를 불러온다", async () => {
   const { getMatchStatus } = await import("@/lib/api");
-  const status = { state: "waiting", waiting_count: 2, room_id: null, last_room_id: null };
+  const status = { state: "waiting", waiting_count: 2, room_id: null };
   const calls = stubRpc(status);
   expect(await getMatchStatus()).toEqual(status);
   expect(calls[0].path).toBe("/rest/v1/rpc/my_match_status");
+});
+
+test("밸런스 게임 질문을 불러오고, 모두 답했으면 null을 돌려준다", async () => {
+  const { getBalanceQuestion } = await import("@/lib/api");
+  const question = { id: 2, question: "질문", option_a: "가", option_b: "나" };
+  const calls = stubRpc(question);
+  expect(await getBalanceQuestion()).toEqual(question);
+  await getBalanceQuestion(1);
+  expect(calls).toEqual([
+    { path: "/rest/v1/rpc/next_balance_question", body: { p_after_id: null } },
+    { path: "/rest/v1/rpc/next_balance_question", body: { p_after_id: 1 } },
+  ]);
+  stubRpc(null);
+  expect(await getBalanceQuestion()).toBeNull();
+});
+
+test("밸런스 게임에 투표하고 선택지별 인원을 받는다", async () => {
+  const { voteBalance } = await import("@/lib/api");
+  const result = { my_choice: "B", count_a: 2, count_b: 5 };
+  const calls = stubRpc(result);
+  expect(await voteBalance(3, "B")).toEqual(result);
+  expect(calls).toEqual([{ path: "/rest/v1/rpc/vote_balance", body: { p_question_id: 3, p_choice: "B" } }]);
 });
 
 test("채팅방의 공통 취향과 그룹원을 불러온다", async () => {
@@ -80,12 +102,11 @@ test("채팅방의 공통 취향과 그룹원을 불러온다", async () => {
     Response.json(
       String(url).includes("common_tastes")
         ? [{ id: 2, category: "sports", name: "러닝" }]
-        : [{ id: "r1", closed_at: null, room_members: [{ met_at: "2027-01-01", profiles: member }] }],
+        : [{ id: "r1", room_members: [{ met_at: "2027-01-01", profiles: member }] }],
     ),
   );
   expect(await getRoom("r1")).toEqual({
     id: "r1",
-    closed: false,
     commonTastes: ["러닝"],
     members: [{ ...member, met: true }],
   });

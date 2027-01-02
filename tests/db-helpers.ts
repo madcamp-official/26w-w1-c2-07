@@ -51,7 +51,7 @@ export const save = (n: number, over: Record<string, unknown> = {}) =>
       age: 20,
       class_no: 1,
       school: "KAIST",
-      mbti: null,
+      mbti: "ENFP",
       gender: "male",
       gender_preference: "any",
       preferred_mbti: "____",
@@ -67,7 +67,7 @@ export async function requestAll(...people: number[]) {
   return room;
 }
 export const openRoom = async () => (await requestAll(1, 2, 3, 4))!;
-export type Status = { state: string; waiting_count: number; room_id: string | null; last_room_id: string | null };
+export type Status = { state: string; waiting_count: number; room_id: string | null };
 export const status = async (n: number) =>
   (await as<{ s: Status }>(n, "select my_match_status() as s"))[0].s;
 export const confirm = async (n: number, room: string) =>
@@ -93,6 +93,8 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0013_settlements.sql"));
     await db.exec(readSql("migrations/0014_ladder_game.sql"));
     await db.exec(readSql("migrations/0015_ladder_items.sql"));
+    await db.exec(readSql("migrations/0016_hide_closed_rooms.sql"));
+    await db.exec(readSql("migrations/0017_profile_rules.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);

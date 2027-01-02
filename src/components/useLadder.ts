@@ -5,12 +5,11 @@ import type { LadderGame } from "@/lib/types";
 
 type Options = {
   enabled: boolean; // 그룹원인지 확인하기 전에는 불러오지 않는다
-  closed: boolean; // 해제된 방에서는 자동으로 열지 않는다
   noticeId: number | undefined; // 마지막 시스템 메시지
 };
 
 // 그룹원 누구든 사다리 타기를 시작하면 모두에게 사다리 창을 연다. 그때 없던 사람은 다음에 들어올 때 열린다.
-export function useLadder(roomId: string, { enabled, closed, noticeId }: Options) {
+export function useLadder(roomId: string, { enabled, noticeId }: Options) {
   const [game, setGame] = useState<LadderGame | null>(null);
   const [open, setOpen] = useState(false);
   const [playId, setPlayId] = useState<number | null>(null); // 내려가는 모습을 보여줄 게임
@@ -22,12 +21,12 @@ export function useLadder(roomId: string, { enabled, closed, noticeId }: Options
     setGame((current) => (current && current.id >= latest.id ? current : latest));
     // 같은 브라우저의 다른 탭에서 먼저 봐도 이 탭에서 열리도록, 저장된 값은 처음 한 번만 읽는다.
     seenId.current ??= seenLadderId();
-    if (closed || latest.id <= seenId.current) return;
+    if (latest.id <= seenId.current) return;
     seenId.current = latest.id;
     markLadderSeen(latest.id);
     setPlayId(latest.id);
     setOpen(true);
-  }, [roomId, closed]);
+  }, [roomId]);
 
   useEffect(() => {
     if (!enabled) return;

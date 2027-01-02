@@ -98,11 +98,6 @@ export function MatchPanel() {
           채팅방 가기
         </Link>
       )}
-      {status && !status.room_id && status.last_room_id && (
-        <Link href={`/rooms/${status.last_room_id}`} className="text-center text-sm underline">
-          지난 채팅방 보기
-        </Link>
-      )}
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}

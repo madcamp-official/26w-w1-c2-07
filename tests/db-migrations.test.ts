@@ -123,3 +123,28 @@ test("0010을 적용해도 기존 프로필과 대기 상태는 남고 학교만
   });
   await old.close();
 }, 30_000);
+
+test("0017은 술과 논알콜을 합치고 나머지 선택은 남긴다", async () => {
+  const old = new PGlite();
+  await old.exec(SUPABASE_STUB);
+  for (const file of ["0001_init", "0002_profile_json", "0003_check_join_code", "0004_age_in_profiles", "0005_score_matching"]) {
+    await old.exec(readSql(`migrations/${file}.sql`));
+  }
+  await old.exec("insert into tastes (category, name) values ('food', '한식'), ('food', '술(맥주·소주·위스키)'), ('food', '논알콜')");
+  // 1번은 술만, 2번은 논알콜만, 3번은 둘 다 골랐다
+  for (const [n, tastes] of [[1, "1, 2"], [2, "1, 3"], [3, "1, 2, 3"]] as const) {
+    await old.exec(`
+      insert into auth.users (id) values ('${uid(n)}');
+      insert into profiles (id, name, age, class_no, gender, gender_preference)
+        values ('${uid(n)}', '기존의긴이름', 40, 1, 'male', 'any');
+      insert into profile_tastes (user_id, taste_id) select '${uid(n)}', id from tastes where id in (${tastes});
+    `);
+  }
+  await old.exec(readSql("migrations/0017_profile_rules.sql"));
+  const { rows } = await old.query(
+    "select count(*)::int as people, t.name from profile_tastes pt join tastes t on t.id = pt.taste_id group by t.id order by t.id",
+  );
+  expect(rows).toEqual([{ people: 3, name: "한식" }, { people: 3, name: "술 / 논알콜" }]);
+  expect((await old.query("select distinct name, age from profiles")).rows).toEqual([{ name: "기존의긴이름", age: 40 }]);
+  await old.close();
+}, 30_000);
