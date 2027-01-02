@@ -5,6 +5,8 @@ import { supabase } from "./supabase";
 import type {
   Appointment,
   AppointmentInput,
+  BalanceQuestion,
+  BalanceResult,
   LadderGame,
   MatchStatus,
   Member,
@@ -92,6 +94,21 @@ export async function requestMatch(): Promise<void> {
 export async function cancelMatch(): Promise<void> {
   const { error } = await supabase.rpc("cancel_match");
   if (error) throw new Error(error.message);
+}
+
+// 아직 투표하지 않은 다음 밸런스 게임 질문. 모두 답했으면 null
+// 시간이 지나 넘긴 질문의 id를 afterId로 보내면 나머지 질문을 다 본 뒤에 다시 나온다.
+export async function getBalanceQuestion(afterId?: number): Promise<BalanceQuestion | null> {
+  const { data, error } = await supabase.rpc("next_balance_question", { p_after_id: afterId ?? null });
+  if (error) throw new Error(error.message);
+  return data as BalanceQuestion | null;
+}
+
+// 투표하고 선택지별 인원을 받는다.
+export async function voteBalance(questionId: number, choice: "A" | "B"): Promise<BalanceResult> {
+  const { data, error } = await supabase.rpc("vote_balance", { p_question_id: questionId, p_choice: choice });
+  if (error) throw new Error(error.message);
+  return data as BalanceResult;
 }
 
 export async function confirmMeeting(roomId: string): Promise<void> {

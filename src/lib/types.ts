@@ -14,13 +14,18 @@ export type MatchStatus = {
   room_id: string | null; // 진행 중인 방
 };
 
+// 매칭을 기다리는 동안 하는 밸런스 게임
+export type BalanceQuestion = { id: number; question: string; option_a: string; option_b: string };
+// 지금까지 투표한 모든 사람의 수. 이미 투표한 질문이면 my_choice는 처음 고른 값이다.
+export type BalanceResult = { my_choice: "A" | "B"; count_a: number; count_b: number };
+
 // save_profile에 보내고 get_my_profile에서 받는 JSON과 같은 모양
 export type ProfileInput = {
-  name: string;
-  age: number;
+  name: string; // 1~5자
+  age: number; // 15~30
   class_no: number;
   school: string | null; // 학교를 받기 전에 저장한 프로필은 null이다. 저장할 때는 반드시 값이 있어야 한다.
-  mbti: string | null;
+  mbti: string | null; // "모름"으로 저장한 이전 프로필은 null이다. 저장할 때는 반드시 값이 있어야 한다.
   // 성별을 받기 전에 저장한 프로필은 null이다. 저장할 때는 반드시 값이 있어야 한다.
   gender: "male" | "female" | null;
   gender_preference: "same" | "any" | null;

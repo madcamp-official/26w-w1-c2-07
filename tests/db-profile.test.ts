@@ -68,9 +68,23 @@ describe("프로필 JSON", () => {
     expect(await getProfile(9)).toBeNull();
   });
 
-  test("MBTI를 몰라도 저장할 수 있다", async () => {
-    await saveJson(9, { ...profile, mbti: null });
-    expect(await getProfile(9)).toMatchObject({ mbti: null });
+  test("본인 MBTI는 반드시 골라야 한다", async () => {
+    for (const mbti of [null, undefined]) await expect(save(1, { mbti })).rejects.toThrow("NO_MBTI");
+    await expect(save(1, { mbti: "ABCD" })).rejects.toThrow(/check constraint/);
+  });
+
+  test("이름은 앞뒤 공백을 빼고 1~5자, 나이는 15~30세만 저장한다", async () => {
+    await save(1, { name: " 가나다라마 ", age: 30 });
+    expect(await getProfile(1)).toMatchObject({ name: "가나다라마", age: 30 });
+    await save(1, { age: 15 });
+    for (const name of ["가나다라마바", "  ", "", null]) await expect(save(1, { name })).rejects.toThrow("BAD_NAME");
+    for (const age of [14, 31, null]) await expect(save(1, { age })).rejects.toThrow("BAD_AGE");
+  });
+
+  test("취향 목록은 35개이고 이름은 화면과 같다", async () => {
+    const names = (await as<{ name: string }>(1, "select name from tastes")).map((t) => t.name);
+    expect(names).toHaveLength(35);
+    for (const name of ["구기종목", "아시안", "패스트푸드", "술 / 논알콜"]) expect(names).toContain(name);
   });
 
   test("화면의 학교 목록은 모두 저장할 수 있고, 목록에 없거나 비어 있으면 거부한다", async () => {
@@ -87,11 +101,9 @@ describe("프로필 JSON", () => {
     const before = await getProfile(1);
     await expect(saveJson(1, { ...profile, class_no: undefined })).rejects.toThrow(/not-null/);
     await expect(saveJson(1, { ...profile, class_no: 4 })).rejects.toThrow(/check constraint/);
-    await expect(saveJson(1, { ...profile, name: "  " })).rejects.toThrow(/check constraint/);
     await expect(saveJson(1, { ...profile, gender: null })).rejects.toThrow(/check constraint/);
     await expect(saveJson(1, { ...profile, gender_preference: undefined })).rejects.toThrow(/check constraint/);
     await expect(saveJson(1, { ...profile, preferred_mbti: "E" })).rejects.toThrow(/check constraint/);
-    await expect(saveJson(1, { ...profile, age: 5 })).rejects.toThrow(/check constraint/);
     expect(await getProfile(1)).toEqual(before);
   });
 

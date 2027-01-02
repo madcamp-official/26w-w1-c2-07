@@ -99,7 +99,7 @@ describe("매칭", () => {
     ) {
       for (const n of first) await save(n, { taste_ids: [1, ...own(n)], ...firstOver(n) });
       for (const n of second) await save(n, { taste_ids: [2, ...own(n)], ...secondOver(n) });
-      await save(7, { taste_ids: [4, 5, 34, 35, 36] }); // 아무 팀과도 묶이지 않는다
+      await save(7, { taste_ids: [4, 5, 17, 34, 35] }); // 아무 팀과도 묶이지 않는다 (17은 3번만 고른다)
       await save(8, { taste_ids: [1, 2, 3, 4, 5] });
       expect(await requestAll(1, 2, 3, 4, 5, 6, 7)).toBeNull();
       const room = await request(8);
@@ -153,6 +153,21 @@ describe("매칭", () => {
     await clearSchool(1);
     expect(await request(4)).toBeTruthy();
     expect((await status(1)).state).toBe("matched");
+  });
+
+  test("MBTI를 모름으로 저장한 이전 프로필은 신청할 수 없고, 고르면 신청할 수 있다", async () => {
+    await db.query("update profiles set mbti = null where id = $1", [uid(1)]);
+    await expect(request(1)).rejects.toThrow("NO_MBTI");
+    expect((await status(1)).state).toBe("idle");
+    await save(1);
+    await request(1);
+    expect((await status(1)).state).toBe("waiting");
+  });
+
+  test("규칙이 바뀌기 전부터 기다리던 사람도 매칭한다", async () => {
+    await requestAll(1, 2, 3);
+    await db.query("update profiles set name = '아주긴이름이다', age = 40, mbti = null where id = $1", [uid(1)]);
+    expect(await request(4)).toBeTruthy();
   });
 
   test("성별 조건에 맞는 조합만 고른다", async () => {
