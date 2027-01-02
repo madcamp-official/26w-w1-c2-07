@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 export const CAMP_NAME = "{ } MAD CAMP · KAIST 몰입캠프";
@@ -7,7 +8,14 @@ export function SiteFrame({ children }: { children: ReactNode }) {
     <div className="site">
       <header className="site-header">
         <div className="site-width flex min-h-[60px] items-center gap-3 md:min-h-[75px]">
-          <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-[13px] bg-brand text-xl font-black text-white md:size-10 md:text-[23px]">거</span>
+          <Image
+            src="/goosenet-symbol.png"
+            alt=""
+            width={40}
+            height={40}
+            unoptimized
+            className="size-9 flex-none rounded-[13px] md:size-10"
+          />
           <span className="whitespace-nowrap text-[22px] font-black">거위넷</span>
           <span className="ml-auto text-right text-xs font-bold text-muted md:ml-14">{CAMP_NAME}</span>
         </div>
