@@ -103,14 +103,15 @@ describe("N분의 1 정산", () => {
     }
   });
 
-  test("정산이 끝나지 않아도 그룹을 해제할 수 있고, 해제된 뒤에는 볼 수 없다", async () => {
+  test("정산이 끝나지 않아도 나갈 수 있고, 남은 사람은 정산을 계속 볼 수 있다", async () => {
     const room = await openRoom();
     const id = await create(1, room);
     await confirm(1, room);
     expect(await confirm(2, room)).toBe(true);
     await expect(pay(1, id, 2)).rejects.toThrow("NOT_ROOM_MEMBER");
     await expect(create(2, room)).rejects.toThrow("NOT_ROOM_MEMBER");
-    expect(await settlements(3)).toEqual([]);
+    expect(await settlements(1)).toEqual([]);
+    expect(await settlements(3)).toHaveLength(1);
   });
 
   test("계정을 삭제해도 남은 정산이 새 정산을 막지 않는다", async () => {

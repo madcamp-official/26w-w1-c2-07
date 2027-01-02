@@ -40,7 +40,6 @@ export type Member = {
   class_no: number;
   school: string | null; // 학교를 받기 전에 저장한 프로필은 null
   mbti: string | null;
-  met: boolean; // 모임 확인을 눌렀는지
 };
 
 // user_id가 null이면 시스템 메시지

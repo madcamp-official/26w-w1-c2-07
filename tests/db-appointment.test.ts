@@ -143,14 +143,24 @@ describe("약속 잡기", () => {
     }
   });
 
-  test("해제된 방에서는 제안하거나 동의할 수 없고, 약속도 볼 수 없다", async () => {
+  test("나간 사람만 약속 접근이 막히고, 남은 사람이 동의하면 확정된다", async () => {
     const room = await openRoom();
     const id = await propose(1, room);
-    await confirm(1, room);
     await confirm(2, room);
-    await expect(agree(3, id)).rejects.toThrow("NOT_ROOM_MEMBER");
-    await expect(propose(3, room)).rejects.toThrow("NOT_ROOM_MEMBER");
-    expect(await appointments(3)).toEqual([]);
+    await expect(agree(2, id)).rejects.toThrow("NOT_ROOM_MEMBER");
+    await expect(propose(2, room)).rejects.toThrow("NOT_ROOM_MEMBER");
+    expect(await appointments(2)).toEqual([]);
+    expect(await agree(3, id)).toBe(false);
+    expect(await agree(4, id)).toBe(true);
+  });
+
+  test("마지막 미동의자가 나가면 남은 사람의 동의로 약속이 확정된다", async () => {
+    const room = await openRoom();
+    const id = await propose(1, room);
+    expect(await agree(2, id)).toBe(false);
+    expect(await agree(3, id)).toBe(false);
+    await confirm(4, room);
+    expect(await appointments(1)).toEqual([expect.objectContaining({ confirmed_at: expect.anything() })]);
   });
 
   test("방마다 약속을 따로 잡고, 다른 방의 약속은 보이지 않는다", async () => {

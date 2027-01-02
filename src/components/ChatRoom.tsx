@@ -31,7 +31,7 @@ type Panel = (typeof MENU)[number]["id"];
 
 export function ChatRoom({ roomId }: { roomId: string }) {
   const [room, setRoom] = useState<Room | null | undefined>(undefined); // undefined: 불러오는 중
-  const [ended, setEnded] = useState(false); // 들어와 있는 동안 그룹이 해제됨
+  const [ended, setEnded] = useState(false); // 들어와 있는 동안 내 그룹 참여가 끝남
   const [myId, setMyId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
@@ -41,7 +41,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   const lastId = useRef<number | undefined>(undefined);
   const entered = useRef(false);
 
-  // 그룹이 해제되면 그룹원도 방을 볼 수 없어 null이 온다. 늦게 도착한 이전 응답이 방을 되살리지 않게 한다.
+  // 내 참여가 끝나면 방 조회 결과가 null이다. 늦게 도착한 이전 응답이 방을 되살리지 않게 한다.
   const showRoom = useCallback((found: Room | null) => {
     setRoom((current) => (current === null ? null : found));
     if (found) {
@@ -57,7 +57,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   }, []);
 
   // 마지막으로 불러온 메시지 이후를 가져온다. 연결이 끊긴 동안의 메시지도 여기서 채워진다.
-  // 해제 소식은 메시지로 받을 수 없어 방도 함께 확인한다.
+  // 다른 기기에서 나갔을 수도 있으므로 방도 함께 확인한다.
   const refresh = useCallback(async () => {
     try {
       const [incoming, found] = await Promise.all([getMessages(roomId, lastId.current), getRoom(roomId)]);
@@ -96,7 +96,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
     };
     const handleMessage = (message: Message) => {
       addMessages([message]);
-      // 누군가 모임을 확인하면 시스템 메시지가 온다.
+      // 시스템 메시지가 오면 그룹원 목록도 갱신한다.
       if (message.user_id === null) getRoom(roomId).then(showRoom, () => {}); // 실패해도 대화는 계속한다
     };
     const unsubscribe = onMessage(roomId, handleMessage, refresh);
@@ -120,7 +120,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
     setConfirming(true);
     try {
       await confirmMeeting(roomId);
-      await refresh();
+      showRoom(null);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -132,17 +132,16 @@ export function ChatRoom({ roomId }: { roomId: string }) {
     return (
       <main className="site-width grid min-h-[55dvh] flex-1 place-items-center py-10 text-center">
         <div className="card grid w-full max-w-lg gap-4 p-8">
-          {error ? (
+          {ended ? (
+            <>
+              <h1 className="text-2xl font-black">만남이 완료됐어요</h1>
+              <p className="text-sm text-muted">그룹에서 나왔어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
+              <Link href="/" className="action">홈으로 돌아가기</Link>
+            </>
+          ) : error ? (
             <>
               <p role="alert">{error}</p>
               <button type="button" className="action" onClick={load}>다시 시도</button>
-            </>
-          ) : ended ? (
-            <>
-              <p className="tag justify-self-center">확인 2/2명</p>
-              <h1 className="text-2xl font-black">만남이 완료됐어요</h1>
-              <p className="text-sm text-muted">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
-              <Link href="/" className="action">홈으로 돌아가기</Link>
             </>
           ) : room === null ? (
             <>
@@ -248,13 +247,11 @@ export function ChatRoom({ roomId }: { roomId: string }) {
           )}
           {activePanel === "meeting" && (
             <MeetingPanel
-              members={room.members}
               me={myId}
               settlements={settlements.data}
               settlementError={settlements.error}
               confirming={confirming}
               onConfirm={handleConfirm}
-              onBack={() => openPanel(null)}
             />
           )}
           {(activePanel === null || activePanel === "notice") && (

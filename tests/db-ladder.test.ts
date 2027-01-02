@@ -103,12 +103,17 @@ describe("사다리 타기", () => {
     }
   });
 
-  test("해제된 방에서는 시작할 수 없고 지난 결과도 볼 수 없다", async () => {
+  test("나간 사람은 지난 결과를 볼 수 없고, 남은 사람끼리 새 게임을 할 수 있다", async () => {
     const room = await openRoom();
     const id = await start(1, room);
-    for (const n of [1, 2]) await confirm(n, room);
-    await expect(start(3, room, id)).rejects.toThrow("NOT_ROOM_MEMBER");
-    expect(await games(3)).toEqual([]);
+    await confirm(1, room);
+    await expect(start(1, room, id)).rejects.toThrow("NOT_ROOM_MEMBER");
+    expect(await games(1)).toEqual([]);
+    expect(await games(3)).toHaveLength(1);
+    const next = await start(3, room, id, ITEMS.slice(0, 3));
+    const [, game] = await games(3);
+    expect(game.id).toBe(next);
+    expect([...game.players].sort()).toEqual([uid(2), uid(3), uid(4)]);
   });
 
   test("계정을 삭제한 사람이 있으면 남은 사람끼리 하고, 지난 결과는 남는다", async () => {
