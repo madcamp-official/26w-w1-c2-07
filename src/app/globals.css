@@ -15,6 +15,8 @@
   --color-ink: #13264b;
   --color-muted: #4b5d79;
   --color-line: #dbe2ef;
+  --color-surface: #f5f7fc;
+  --color-accent: #dffc78;
 }
 
 body {
@@ -25,6 +27,36 @@ body {
 
 /* 여러 화면에서 함께 쓰는 기본 모양 */
 @layer components {
+  .site {
+    @apply flex min-h-dvh flex-1 flex-col bg-surface text-ink;
+    font-family: "Noto Sans KR Variable", system-ui, sans-serif;
+  }
+  .site-header {
+    @apply border-b border-line bg-white;
+  }
+  .site-width {
+    width: min(1216px, calc(100% - 40px));
+    margin-inline: auto;
+  }
+  .card {
+    @apply min-w-0 rounded-[20px] border border-line bg-white p-5 md:p-6;
+  }
+  .action,
+  .action-outline {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-[#d9e0ee] disabled:text-muted;
+  }
+  .action {
+    @apply bg-brand text-white;
+  }
+  .action-outline {
+    @apply border border-line bg-white text-brand;
+  }
+  .control {
+    @apply min-h-[42px] w-full min-w-0 rounded-[10px] border border-line bg-surface px-3 py-2 text-base font-normal text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand md:text-sm;
+  }
+  .tag {
+    @apply inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand;
+  }
   .field {
     @apply flex flex-col gap-1 text-sm font-medium;
   }

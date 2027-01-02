@@ -36,7 +36,7 @@ export function MessageInput({ onSend }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-gray-300 p-3">
+    <form onSubmit={handleSubmit} className="mt-3">
       {error && (
         <p role="alert" className="mb-2 text-sm text-red-700">
           {error}
@@ -45,8 +45,8 @@ export function MessageInput({ onSend }: Props) {
       <div className="flex items-end gap-2">
         <textarea
           aria-label="메시지"
-          placeholder="메시지를 입력하세요"
-          className="input resize-none"
+          placeholder="메시지 입력"
+          className="control resize-none"
           rows={1}
           maxLength={500}
           value={text}
@@ -54,8 +54,8 @@ export function MessageInput({ onSend }: Props) {
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
         />
-        <button type="submit" className="btn shrink-0" disabled={sending || !text.trim()}>
-          전송
+        <button type="submit" className="action shrink-0" disabled={sending || !text.trim()}>
+          보내기
         </button>
       </div>
     </form>

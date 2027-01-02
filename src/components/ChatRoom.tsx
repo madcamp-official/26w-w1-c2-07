@@ -1,18 +1,34 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { confirmMeeting, getMessages, getMyId, getRoom, onMessage, sendMessage } from "@/lib/api";
+import { confirmMeeting, getAppointment, getMessages, getMyId, getRoom, getSettlements, onAppointmentChange, onMessage, onSettlementChange, sendMessage } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { mergeMessages } from "@/lib/messages";
 import type { Message, Room } from "@/lib/types";
+import { AppointmentPanel } from "./AppointmentPanel";
 import { LadderPanel } from "./LadderPanel";
+import { MeetingPanel } from "./MeetingPanel";
 import { MessageInput } from "./MessageInput";
 import { MessageList } from "./MessageList";
+import { RoomNotices, type NoticeKey } from "./RoomNotices";
+import { SettlementPanel } from "./SettlementPanel";
+import { SiteFrame } from "./SiteFrame";
 import { useLadder } from "./useLadder";
+import { useRoomResource } from "./useRoomResource";
 
 // 실시간 연결이 안 될 때도 대화가 이어지도록 주기적으로 확인한다.
 const REFRESH_MS = 15_000;
+const MENU = [
+  { id: "members", label: "그룹원 정보", width: 22.3, height: 19.8 },
+  { id: "appointment", label: "약속 제안", width: 21.8195, height: 22.3317 },
+  { id: "settlement", label: "N분의 1 정산", width: 22.2409, height: 17.9455 },
+  { id: "notice", label: "공지사항 확인", width: 22.3236, height: 21.1782 },
+  { id: "ladder", label: "미니게임", width: 22.2294, height: 15.4254 },
+  { id: "meeting", label: "만남 완료", width: 22.3, height: 22.3 },
+] as const;
+type Panel = (typeof MENU)[number]["id"];
 
 export function ChatRoom({ roomId }: { roomId: string }) {
   const [room, setRoom] = useState<Room | null | undefined>(undefined); // undefined: 불러오는 중
@@ -21,6 +37,8 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [selectedNotice, setSelectedNotice] = useState<NoticeKey>();
   const lastId = useRef<number | undefined>(undefined);
   const entered = useRef(false);
 
@@ -70,6 +88,8 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   }, [load]);
 
   const canEnter = Boolean(room);
+  const appointment = useRoomResource(roomId, canEnter, getAppointment, onAppointmentChange);
+  const settlements = useRoomResource(roomId, canEnter, getSettlements, onSettlementChange);
   useEffect(() => {
     if (!canEnter) return;
     const refreshIfVisible = () => {
@@ -97,6 +117,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   });
 
   async function handleConfirm() {
+    if (confirming) return;
     setConfirming(true);
     try {
       await confirmMeeting(roomId);
@@ -110,99 +131,148 @@ export function ChatRoom({ roomId }: { roomId: string }) {
 
   if (!room) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        {error ? (
-          <>
-            <p role="alert">{error}</p>
-            <button type="button" className="btn" onClick={load}>
-              다시 시도
-            </button>
-          </>
-        ) : ended ? (
-          <>
-            <h1 className="text-xl font-bold">만남이 완료됐어요</h1>
-            <p className="text-gray-600">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
-            <Link href="/" className="btn">
-              홈으로 돌아가기
-            </Link>
-          </>
-        ) : room === null ? (
-          <>
-            <h1 className="text-xl font-bold">들어갈 수 없는 방이에요.</h1>
-            <Link href="/" className="btn">
-              홈으로
-            </Link>
-          </>
-        ) : (
-          <p role="status">불러오는 중...</p>
-        )}
-      </main>
+      <SiteFrame>
+        <main className="site-width grid min-h-[55dvh] flex-1 place-items-center py-10 text-center">
+          <div className="card grid w-full max-w-lg gap-4 p-8">
+            {error ? (
+              <>
+                <p role="alert">{error}</p>
+                <button type="button" className="action" onClick={load}>다시 시도</button>
+              </>
+            ) : ended ? (
+              <>
+                <p className="tag justify-self-center">확인 2/2명</p>
+                <h1 className="text-2xl font-black">만남이 완료됐어요</h1>
+                <p className="text-sm text-muted">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
+                <Link href="/" className="action">홈으로 돌아가기</Link>
+              </>
+            ) : room === null ? (
+              <>
+                <h1 className="text-2xl font-black">들어갈 수 없는 방이에요.</h1>
+                <Link href="/" className="action">홈으로 돌아가기</Link>
+              </>
+            ) : (
+              <p role="status">불러오는 중...</p>
+            )}
+          </div>
+        </main>
+      </SiteFrame>
     );
   }
 
-  const met = room.members.some((member) => member.id === myId && member.met);
+  const taste = room.commonTastes[0];
+  const activePanel = ladder.open ? "ladder" : panel;
+
+  function openPanel(next: Panel | null, notice?: NoticeKey) {
+    if (ladder.open) ladder.close();
+    setPanel(next);
+    setSelectedNotice(notice);
+    if (next === "ladder") ladder.show();
+  }
 
   return (
-    <div className="mx-auto flex h-dvh w-full justify-center">
-      <main className="flex h-full w-full max-w-md flex-col">
-        <header className="border-b border-gray-300 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="text-lg font-bold">
-              {/* 매칭된 뒤 취향을 바꾸면 모두가 고른 취향이 없을 수 있다 */}
-              {room.commonTastes.length > 0 ? `공통 취향: ${room.commonTastes.join(", ")}` : "그룹 채팅"}
-            </h1>
-            <Link href="/" className="shrink-0 p-2 text-sm underline">
-              홈으로
-            </Link>
+    <SiteFrame>
+      <main className="site-width grid gap-5 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:pb-7 lg:pt-7">
+        <div className="min-w-0">
+          <Link href="/" className="action-outline min-h-9 px-6 text-xs">← 홈</Link>
+          <h1 className="mt-1 text-3xl font-black md:text-[38px]">거위넷 모임</h1>
+          {taste && <p className="mt-3 text-sm text-muted">공통 취향 <span className="tag ml-2">{taste}</span></p>}
+
+          <section className="card mt-6 flex h-[min(55dvh,548px)] min-h-72 flex-col lg:h-[548px]" aria-label="그룹 채팅">
+            <h2 className="text-lg font-black">그룹 채팅</h2>
+            {error && <p role="alert" className="py-2 text-center text-sm text-red-700">{error}</p>}
+            <MessageList messages={messages} members={room.members} myId={myId} />
+            <MessageInput onSend={(body) => sendMessage(roomId, body).finally(refresh)} />
+          </section>
+        </div>
+
+        <aside className="card lg:mt-2 lg:p-6" aria-label="채팅 메뉴">
+          <h2 className="mb-2 text-lg font-black">채팅 메뉴</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {MENU.map(({ id, label, width, height }) => (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={activePanel === id}
+                aria-controls="room-panel"
+                className="grid min-h-16 place-content-center justify-items-center gap-1 rounded-[15px] border border-line bg-surface p-1.5 text-xs font-bold aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white"
+                onClick={() => openPanel(activePanel === id ? null : id)}
+              >
+                <Image src={`/${id}${activePanel === id ? "-on" : ""}.svg`} width={Math.round(width)} height={Math.round(height)} className="h-auto w-auto" alt="" />
+                {label}
+              </button>
+            ))}
           </div>
-          <details open>
-            <summary className="cursor-pointer py-1 text-sm text-gray-600">그룹원 {room.members.length}명</summary>
-            <ul className="mt-2 flex flex-col gap-1 text-sm">
-              {room.members.map((member) => (
-                <li key={member.id}>
-                  {member.name}
-                  {member.id === myId && " (나)"} · {member.age}세 · {member.class_no}분반 · {member.school ?? "학교 미입력"} · {member.mbti ?? "MBTI 모름"}
-                </li>
-              ))}
-            </ul>
-          </details>
-          <button
-            type="button"
-            className="mt-2 w-full rounded-lg border border-gray-400 p-3 text-sm font-medium disabled:opacity-50"
-            disabled={met || confirming}
-            onClick={handleConfirm}
-          >
-            {met ? "모임을 확인했어요" : "실제로 만났나요? 만났어요"}
-          </button>
-          <button
-            type="button"
-            className="mt-2 w-full rounded-lg border border-gray-400 p-3 text-sm font-medium"
-            onClick={ladder.show}
-          >
-            미니게임
-          </button>
-        </header>
-        {error && (
-          <p role="alert" className="p-3 text-center text-sm text-red-700">
-            {error}
-          </p>
-        )}
-        <MessageList messages={messages} members={room.members} myId={myId} />
-        <MessageInput
-          onSend={(body) => sendMessage(roomId, body).finally(refresh)} // 실패하면 그룹이 해제된 것일 수도 있다
-        />
+          <div id="room-panel" className="mt-5 border-t border-line pt-5">
+            {activePanel === "ladder" && (
+              <LadderPanel
+                roomId={roomId}
+                members={room.members}
+                myId={myId}
+                game={ladder.game}
+                playId={ladder.playId}
+                onStarted={ladder.refresh}
+                onClose={() => openPanel(null)}
+              />
+            )}
+            {activePanel === "settlement" && (
+              <SettlementPanel
+                room={room}
+                me={myId}
+                settlements={settlements.data}
+                loadError={settlements.error}
+                refresh={settlements.refresh}
+              />
+            )}
+            {activePanel === "appointment" && (
+              <AppointmentPanel
+                room={room}
+                me={myId}
+                appointment={appointment.data}
+                loadError={appointment.error}
+                refresh={appointment.refresh}
+                onNotice={() => openPanel("notice", "appointment")}
+              />
+            )}
+            {activePanel === "members" && (
+              <>
+                <h3 className="text-lg font-black">그룹원 정보</h3>
+                <ul className="mt-3 grid gap-2">
+                  {room.members.filter((member) => member.id !== myId).map((member) => (
+                    <li key={member.id} className="flex items-center gap-3 rounded-xl bg-surface p-3">
+                      <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full bg-brand-soft font-black text-brand">{Array.from(member.name)[0]}</span>
+                      <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
+                        <p className="shrink-0 font-bold">{member.name}</p>
+                        <p className="shrink-0 text-xs text-muted">{member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 미입력"} · {member.school ?? "학교 미입력"}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {activePanel === "meeting" && (
+              <MeetingPanel
+                members={room.members}
+                me={myId}
+                settlements={settlements.data}
+                settlementError={settlements.error}
+                confirming={confirming}
+                onConfirm={handleConfirm}
+                onBack={() => openPanel(null)}
+              />
+            )}
+            {(activePanel === null || activePanel === "notice") && (
+              <RoomNotices
+                appointment={appointment.data}
+                settlements={settlements.data}
+                error={appointment.error || settlements.error}
+                expanded={selectedNotice}
+                onOpen={activePanel === null ? (notice) => openPanel("notice", notice) : undefined}
+              />
+            )}
+          </div>
+        </aside>
       </main>
-      {ladder.open && (
-        <LadderPanel
-          roomId={roomId}
-          members={room.members}
-          myId={myId}
-          game={ladder.game}
-          playId={ladder.playId}
-          onStarted={ladder.refresh}
-          onClose={ladder.close}
-        />
-      )}
-    </div>
+    </SiteFrame>
   );
 }
