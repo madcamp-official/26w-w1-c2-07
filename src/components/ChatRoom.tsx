@@ -143,7 +143,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   const met = room.members.some((member) => member.id === myId && member.met);
 
   return (
-    <div className="mx-auto flex h-dvh w-full justify-center">
+    <div className="mx-auto flex h-[calc(100dvh-var(--site-header-height))] w-full justify-center">
       <main className="flex h-full w-full max-w-md flex-col">
         <header className="border-b border-gray-300 p-4">
           <div className="flex items-center justify-between gap-3">
