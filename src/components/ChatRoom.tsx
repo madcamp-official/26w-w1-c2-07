@@ -3,15 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { confirmMeeting, getMessages, getMyId, getRoom, onMessage, sendMessage } from "@/lib/api";
+import { confirmMeeting, getAppointment, getMessages, getMyId, getRoom, onAppointmentChange, onMessage, sendMessage } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { mergeMessages } from "@/lib/messages";
 import type { Message, Room } from "@/lib/types";
+import { AppointmentPanel } from "./AppointmentPanel";
 import { LadderPanel } from "./LadderPanel";
 import { MessageInput } from "./MessageInput";
 import { MessageList } from "./MessageList";
 import { SiteFrame } from "./SiteFrame";
 import { useLadder } from "./useLadder";
+import { useRoomResource } from "./useRoomResource";
 
 // 실시간 연결이 안 될 때도 대화가 이어지도록 주기적으로 확인한다.
 const REFRESH_MS = 15_000;
@@ -82,6 +84,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   }, [load]);
 
   const canEnter = Boolean(room);
+  const appointment = useRoomResource(roomId, canEnter, getAppointment, onAppointmentChange);
   useEffect(() => {
     if (!canEnter) return;
     const refreshIfVisible = () => {
@@ -203,6 +206,16 @@ export function ChatRoom({ roomId }: { roomId: string }) {
             ))}
           </div>
           <div id="room-panel" className="mt-5 border-t border-line pt-5">
+            {activePanel === "appointment" && (
+              <AppointmentPanel
+                room={room}
+                me={myId}
+                appointment={appointment.data}
+                loadError={appointment.error}
+                refresh={appointment.refresh}
+                onNotice={() => openPanel("notice")}
+              />
+            )}
             {activePanel === "members" && (
               <>
                 <h3 className="text-lg font-black">그룹원 정보</h3>
@@ -224,7 +237,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
                 {met ? "모임을 확인했어요" : "만남 완료 확인"}
               </button>
             )}
-            {activePanel !== "members" && activePanel !== "meeting" && activePanel !== "ladder" && (
+            {(activePanel === null || activePanel === "notice") && (
               <>
                 <h3 className="text-lg font-black">현재 공지</h3>
                 <p className="mt-2 text-sm text-muted">공지가 아직 없어요</p>
