@@ -211,6 +211,17 @@ export function ChatRoom({ roomId }: { roomId: string }) {
             ))}
           </div>
           <div id="room-panel" className="mt-5 border-t border-line pt-5">
+            {activePanel === "ladder" && (
+              <LadderPanel
+                roomId={roomId}
+                members={room.members}
+                myId={myId}
+                game={ladder.game}
+                playId={ladder.playId}
+                onStarted={ladder.refresh}
+                onClose={() => openPanel(null)}
+              />
+            )}
             {activePanel === "settlement" && (
               <SettlementPanel
                 room={room}
@@ -263,17 +274,6 @@ export function ChatRoom({ roomId }: { roomId: string }) {
           </div>
         </aside>
       </main>
-      {ladder.open && (
-        <LadderPanel
-          roomId={roomId}
-          members={room.members}
-          myId={myId}
-          game={ladder.game}
-          playId={ladder.playId}
-          onStarted={ladder.refresh}
-          onClose={() => openPanel(null)}
-        />
-      )}
     </SiteFrame>
   );
 }
