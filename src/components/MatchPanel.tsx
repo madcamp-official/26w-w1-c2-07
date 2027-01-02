@@ -13,7 +13,7 @@ import { MatchNotice } from "./MatchNotice";
 import { CAMP_NAME } from "./SiteFrame";
 
 // 다른 사람의 대기 여부는 실시간으로 받을 수 없어 주기적으로 다시 불러온다.
-const REFRESH_MS = 15_000;
+const REFRESH_MS = 5_000;
 
 export function MatchPanel({ profileCard }: { profileCard: (waiting: boolean) => ReactNode }) {
   const router = useRouter();
