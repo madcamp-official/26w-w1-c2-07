@@ -1,7 +1,7 @@
 import { toLoginEmail } from "./login-id";
 import { clearNotice } from "./match-notice";
 import { supabase } from "./supabase";
-import type { MatchStatus, Member, Message, ProfileInput, Room, Taste } from "./types";
+import type { MatchStatus, Member, Message, ProfileInput, Room, Settlement, Taste } from "./types";
 
 // 이 파일의 함수는 실패하면 Error를 던진다.
 // Supabase가 돌려주는 DB 오류는 Error가 아닌 일반 객체라서 감싸서 던진다.
@@ -174,6 +174,57 @@ export function onMessage(
     )
     .subscribe((status) => {
       if (status === "SUBSCRIBED") onReady();
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+// 방의 정산을 최근 순서로 돌려준다. 진행 중인 정산은 많아야 하나다.
+export async function getSettlements(roomId: string): Promise<Settlement[]> {
+  const { data, error } = await supabase
+    .from("settlements")
+    .select("id, payer_id, title, total, member_count, per_person, created_at, settlement_shares(user_id, paid_at)")
+    .eq("room_id", roomId)
+    .order("id", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data as SettlementRow[]).map(({ settlement_shares, ...settlement }) => ({
+    ...settlement,
+    done: settlement_shares.every((share) => share.paid_at !== null),
+    shares: settlement_shares.map((share) => ({ user_id: share.user_id, paid: share.paid_at !== null })),
+  }));
+}
+
+type SettlementRow = Omit<Settlement, "done" | "shares"> & {
+  settlement_shares: { user_id: string; paid_at: string | null }[];
+};
+
+// 부른 사람이 결제자가 되고, 그룹원 전원이 총액을 똑같이 나눈다.
+export async function createSettlement(roomId: string, title: string, total: number): Promise<void> {
+  const { error } = await supabase.rpc("create_settlement", { p_room_id: roomId, p_title: title, p_total: total });
+  if (error) throw new Error(error.message);
+}
+
+// 결제자만 부를 수 있다. 결과는 getSettlements로 확인한다.
+export async function confirmPayment(settlementId: number, userId: string): Promise<void> {
+  const { error } = await supabase.rpc("confirm_payment", { p_settlement_id: settlementId, p_user_id: userId });
+  if (error) throw new Error(error.message);
+}
+
+// 정산이 생기거나 입금이 확인되면 알려준다. 입금 상태에는 방 번호가 없어 내가 속한 다른 방의 소식에도 호출될 수 있다.
+// 연결되기 전에 놓친 소식이 있을 수 있어 연결된 직후에도 한 번 호출한다.
+// 반환값을 호출하면 구독이 해제된다.
+export function onSettlementChange(roomId: string, callback: () => void): () => void {
+  const channel = supabase
+    .channel(`settlement-${++channelCount}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "settlements", filter: `room_id=eq.${roomId}` },
+      callback,
+    )
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "settlement_shares" }, callback)
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") callback();
     });
   return () => {
     supabase.removeChannel(channel);

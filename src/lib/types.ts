@@ -49,3 +49,15 @@ export type Message = {
 };
 
 export type Room = { id: string; closed: boolean; commonTastes: string[]; members: Member[] };
+
+export type Settlement = {
+  id: number;
+  payer_id: string; // 결제자이자 요청자. 이 사람만 입금을 확인할 수 있다.
+  title: string;
+  total: number;
+  member_count: number; // 결제자를 포함한 참여 인원
+  per_person: number; // 1인 부담액. 결제자가 받을 돈은 per_person × (member_count - 1)
+  created_at: string;
+  done: boolean; // 모두 입금했는지
+  shares: { user_id: string; paid: boolean }[]; // 결제자를 뺀 사람들. 이름은 Room.members에서 찾는다.
+};
