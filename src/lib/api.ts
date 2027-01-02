@@ -1,0 +1,181 @@
+import { toLoginEmail } from "./login-id";
+import { clearNotice } from "./match-notice";
+import { supabase } from "./supabase";
+import type { MatchStatus, Member, Message, ProfileInput, Room, Taste } from "./types";
+
+// 이 파일의 함수는 실패하면 Error를 던진다.
+// Supabase가 돌려주는 DB 오류는 Error가 아닌 일반 객체라서 감싸서 던진다.
+
+export async function signUp(loginId: string, password: string, joinCode: string): Promise<void> {
+  const email = toLoginEmail(loginId);
+  const code = joinCode.trim();
+  const { data: codeOk, error: codeError } = await supabase.rpc("check_join_code", { p_join_code: code });
+  if (codeError) throw new Error(codeError.message);
+  if (!codeOk) throw new Error("BAD_JOIN_CODE");
+
+  // 처음 프로필을 저장할 때 DB가 계정에 저장된 코드를 다시 확인한다.
+  const { error } = await supabase.auth.signUp({ email, password, options: { data: { join_code: code } } });
+  if (error) throw new Error(error.message);
+}
+
+export async function signIn(loginId: string, password: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithPassword({ email: toLoginEmail(loginId), password });
+  if (error) throw new Error(error.message);
+}
+
+export async function signOut(): Promise<void> {
+  clearNotice();
+  const { error } = await supabase.auth.signOut({ scope: "local" }); // 이 기기에서만 로그아웃
+  if (error) throw new Error(error.message);
+}
+
+export async function getMyId(): Promise<string | null> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new Error(error.message);
+  return data.session?.user.id ?? null;
+}
+
+export async function isSignedIn(): Promise<boolean> {
+  return (await getMyId()) !== null;
+}
+
+// 반환값을 호출하면 구독이 해제된다.
+export function onSignedOut(callback: () => void): () => void {
+  const { data } = supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") callback();
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+export async function getTastes(): Promise<Taste[]> {
+  const { data, error } = await supabase.from("tastes").select("id, category, name").order("id");
+  if (error) throw new Error(error.message);
+  return data as Taste[];
+}
+
+export async function getMyProfile(): Promise<ProfileInput | null> {
+  const { data, error } = await supabase.rpc("get_my_profile");
+  if (error) throw new Error(error.message);
+  return data as ProfileInput | null;
+}
+
+export async function saveProfile(input: ProfileInput): Promise<void> {
+  const { error } = await supabase.rpc("save_profile", { p_profile: input });
+  if (error) throw new Error(error.message);
+}
+
+export async function getMatchStatus(): Promise<MatchStatus> {
+  const { data, error } = await supabase.rpc("my_match_status");
+  if (error) throw new Error(error.message);
+  return data as MatchStatus;
+}
+
+// 결과는 getMatchStatus로 확인한다.
+export async function requestMatch(): Promise<void> {
+  const { error } = await supabase.rpc("request_match");
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelMatch(): Promise<void> {
+  const { error } = await supabase.rpc("cancel_match");
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmMeeting(roomId: string): Promise<void> {
+  const { error } = await supabase.rpc("confirm_meeting", { p_room_id: roomId });
+  if (error) throw new Error(error.message);
+}
+
+let channelCount = 0;
+
+// 내 방에 누군가(나 포함) 들어오면 알려준다. 다른 방의 소식은 DB 권한(RLS)이 걸러낸다.
+// 연결되기 전에 놓친 소식이 있을 수 있어 연결된 직후에도 한 번 호출한다.
+// 반환값을 호출하면 구독이 해제된다.
+export function onMatched(callback: () => void): () => void {
+  const channel = supabase
+    .channel(`matched-${++channelCount}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_members" }, callback)
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") callback();
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+const RECENT_MESSAGES = 200;
+
+// 그룹원 2명 이상이 고른 취향의 이름
+export async function getCommonTastes(roomId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc("common_tastes", { p_room_id: roomId });
+  if (error) throw new Error(error.message);
+  return (data as Taste[]).map((taste) => taste.name);
+}
+
+// 그룹원이 아니거나 없는 방이면 null
+export async function getRoom(roomId: string): Promise<Room | null> {
+  const [{ data, error }, tastes] = await Promise.all([
+    supabase
+      .from("rooms")
+      .select("id, closed_at, room_members(met_at, profiles(id, name, age, class_no, school, mbti))")
+      .eq("id", roomId)
+      .limit(1),
+    supabase.rpc("common_tastes", { p_room_id: roomId }),
+  ]);
+  if (error?.code === "22P02") return null; // 방 id 형식이 아닌 주소
+  if (error) throw new Error(error.message);
+  if (tastes.error) throw new Error(tastes.error.message);
+  const row = (data as unknown as RoomRow[])[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    closed: row.closed_at !== null,
+    commonTastes: (tastes.data as Taste[]).map((taste) => taste.name),
+    members: row.room_members.map((m) => ({ ...m.profiles, met: m.met_at !== null })),
+  };
+}
+
+type RoomRow = {
+  id: string;
+  closed_at: string | null;
+  room_members: { met_at: string | null; profiles: Omit<Member, "met"> }[];
+};
+
+// afterId가 없으면 최근 메시지, 있으면 그 이후의 메시지를 오래된 순서로 돌려준다.
+export async function getMessages(roomId: string, afterId?: number): Promise<Message[]> {
+  const query = supabase.from("messages").select("id, room_id, user_id, body, created_at").eq("room_id", roomId);
+  const { data, error } =
+    afterId === undefined
+      ? await query.order("id", { ascending: false }).limit(RECENT_MESSAGES)
+      : await query.gt("id", afterId).order("id");
+  if (error) throw new Error(error.message);
+  const messages = data as Message[];
+  return afterId === undefined ? messages.reverse() : messages;
+}
+
+export async function sendMessage(roomId: string, body: string): Promise<void> {
+  const { error } = await supabase.from("messages").insert({ room_id: roomId, body });
+  if (error) throw new Error(error.message);
+}
+
+// onReady는 처음 연결될 때와 끊겼다가 다시 연결될 때마다 호출된다.
+// 반환값을 호출하면 구독이 해제된다.
+export function onMessage(
+  roomId: string,
+  onInsert: (message: Message) => void,
+  onReady: () => void,
+): () => void {
+  const channel = supabase
+    .channel(`room-${++channelCount}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages", filter: `room_id=eq.${roomId}` },
+      (payload) => onInsert(payload.new as Message),
+    )
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") onReady();
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
