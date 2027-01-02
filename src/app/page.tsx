@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
 import { MatchPanel } from "@/components/MatchPanel";
-import { SiteFrame } from "@/components/SiteFrame";
 import { getTastes, signOut } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import type { ProfileInput, Taste } from "@/lib/types";
@@ -13,9 +12,7 @@ export default function HomePage() {
   return (
     <AuthGate>
       {(profile) => profile && (
-        <SiteFrame>
-          <MatchPanel profileCard={(waiting) => <ProfileCard profile={profile} waiting={waiting} />} />
-        </SiteFrame>
+        <MatchPanel profileCard={(waiting) => <ProfileCard profile={profile} waiting={waiting} />} />
       )}
     </AuthGate>
   );

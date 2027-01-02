@@ -14,7 +14,6 @@ import { MessageInput } from "./MessageInput";
 import { MessageList } from "./MessageList";
 import { RoomNotices, type NoticeKey } from "./RoomNotices";
 import { SettlementPanel } from "./SettlementPanel";
-import { SiteFrame } from "./SiteFrame";
 import { useLadder } from "./useLadder";
 import { useRoomResource } from "./useRoomResource";
 
@@ -131,32 +130,30 @@ export function ChatRoom({ roomId }: { roomId: string }) {
 
   if (!room) {
     return (
-      <SiteFrame>
-        <main className="site-width grid min-h-[55dvh] flex-1 place-items-center py-10 text-center">
-          <div className="card grid w-full max-w-lg gap-4 p-8">
-            {error ? (
-              <>
-                <p role="alert">{error}</p>
-                <button type="button" className="action" onClick={load}>다시 시도</button>
-              </>
-            ) : ended ? (
-              <>
-                <p className="tag justify-self-center">확인 2/2명</p>
-                <h1 className="text-2xl font-black">만남이 완료됐어요</h1>
-                <p className="text-sm text-muted">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
-                <Link href="/" className="action">홈으로 돌아가기</Link>
-              </>
-            ) : room === null ? (
-              <>
-                <h1 className="text-2xl font-black">들어갈 수 없는 방이에요.</h1>
-                <Link href="/" className="action">홈으로 돌아가기</Link>
-              </>
-            ) : (
-              <p role="status">불러오는 중...</p>
-            )}
-          </div>
-        </main>
-      </SiteFrame>
+      <main className="site-width grid min-h-[55dvh] flex-1 place-items-center py-10 text-center">
+        <div className="card grid w-full max-w-lg gap-4 p-8">
+          {error ? (
+            <>
+              <p role="alert">{error}</p>
+              <button type="button" className="action" onClick={load}>다시 시도</button>
+            </>
+          ) : ended ? (
+            <>
+              <p className="tag justify-self-center">확인 2/2명</p>
+              <h1 className="text-2xl font-black">만남이 완료됐어요</h1>
+              <p className="text-sm text-muted">그룹이 해제되었어요. 홈에서 새 매칭을 신청할 수 있어요.</p>
+              <Link href="/" className="action">홈으로 돌아가기</Link>
+            </>
+          ) : room === null ? (
+            <>
+              <h1 className="text-2xl font-black">들어갈 수 없는 방이에요.</h1>
+              <Link href="/" className="action">홈으로 돌아가기</Link>
+            </>
+          ) : (
+            <p role="status">불러오는 중...</p>
+          )}
+        </div>
+      </main>
     );
   }
 
@@ -171,108 +168,106 @@ export function ChatRoom({ roomId }: { roomId: string }) {
   }
 
   return (
-    <SiteFrame>
-      <main className="site-width grid gap-5 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:pb-7 lg:pt-7">
-        <div className="min-w-0">
-          <Link href="/" className="action-outline min-h-9 px-6 text-xs">← 홈</Link>
-          <h1 className="mt-1 text-3xl font-black md:text-[38px]">거위넷 모임</h1>
-          {taste && <p className="mt-3 text-sm text-muted">공통 취향 <span className="tag ml-2">{taste}</span></p>}
+    <main className="site-width grid gap-5 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:pb-7 lg:pt-7">
+      <div className="min-w-0">
+        <Link href="/" className="action-outline min-h-9 px-6 text-xs">← 홈</Link>
+        <h1 className="mt-1 text-3xl font-black md:text-[38px]">거위넷 모임</h1>
+        {taste && <p className="mt-3 text-sm text-muted">공통 취향 <span className="tag ml-2">{taste}</span></p>}
 
-          <section className="card mt-6 flex h-[min(55dvh,548px)] min-h-72 flex-col lg:h-[548px]" aria-label="그룹 채팅">
-            <h2 className="text-lg font-black">그룹 채팅</h2>
-            {error && <p role="alert" className="py-2 text-center text-sm text-red-700">{error}</p>}
-            <MessageList messages={messages} members={room.members} myId={myId} />
-            <MessageInput onSend={(body) => sendMessage(roomId, body).finally(refresh)} />
-          </section>
+        <section className="card mt-6 flex h-[min(55dvh,548px)] min-h-72 flex-col lg:h-[548px]" aria-label="그룹 채팅">
+          <h2 className="text-lg font-black">그룹 채팅</h2>
+          {error && <p role="alert" className="py-2 text-center text-sm text-red-700">{error}</p>}
+          <MessageList messages={messages} members={room.members} myId={myId} />
+          <MessageInput onSend={(body) => sendMessage(roomId, body).finally(refresh)} />
+        </section>
+      </div>
+
+      <aside className="card lg:mt-2 lg:p-6" aria-label="채팅 메뉴">
+        <h2 className="mb-2 text-lg font-black">채팅 메뉴</h2>
+        <div className="grid grid-cols-3 gap-2">
+          {MENU.map(({ id, label, width, height }) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={activePanel === id}
+              aria-controls="room-panel"
+              className="grid min-h-16 place-content-center justify-items-center gap-1 rounded-[15px] border border-line bg-surface p-1.5 text-xs font-bold aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white"
+              onClick={() => openPanel(activePanel === id ? null : id)}
+            >
+              <Image src={`/${id}${activePanel === id ? "-on" : ""}.svg`} width={Math.round(width)} height={Math.round(height)} className="h-auto w-auto" alt="" />
+              {label}
+            </button>
+          ))}
         </div>
-
-        <aside className="card lg:mt-2 lg:p-6" aria-label="채팅 메뉴">
-          <h2 className="mb-2 text-lg font-black">채팅 메뉴</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {MENU.map(({ id, label, width, height }) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={activePanel === id}
-                aria-controls="room-panel"
-                className="grid min-h-16 place-content-center justify-items-center gap-1 rounded-[15px] border border-line bg-surface p-1.5 text-xs font-bold aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white"
-                onClick={() => openPanel(activePanel === id ? null : id)}
-              >
-                <Image src={`/${id}${activePanel === id ? "-on" : ""}.svg`} width={Math.round(width)} height={Math.round(height)} className="h-auto w-auto" alt="" />
-                {label}
-              </button>
-            ))}
-          </div>
-          <div id="room-panel" className="mt-5 border-t border-line pt-5">
-            {activePanel === "ladder" && (
-              <LadderPanel
-                roomId={roomId}
-                members={room.members}
-                myId={myId}
-                game={ladder.game}
-                playId={ladder.playId}
-                onStarted={ladder.refresh}
-                onClose={() => openPanel(null)}
-              />
-            )}
-            {activePanel === "settlement" && (
-              <SettlementPanel
-                room={room}
-                me={myId}
-                settlements={settlements.data}
-                loadError={settlements.error}
-                refresh={settlements.refresh}
-              />
-            )}
-            {activePanel === "appointment" && (
-              <AppointmentPanel
-                room={room}
-                me={myId}
-                appointment={appointment.data}
-                loadError={appointment.error}
-                refresh={appointment.refresh}
-                onNotice={() => openPanel("notice", "appointment")}
-              />
-            )}
-            {activePanel === "members" && (
-              <>
-                <h3 className="text-lg font-black">그룹원 정보</h3>
-                <ul className="mt-3 grid gap-2">
-                  {room.members.filter((member) => member.id !== myId).map((member) => (
-                    <li key={member.id} className="flex items-center gap-3 rounded-xl bg-surface p-3">
-                      <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full bg-brand-soft font-black text-brand">{Array.from(member.name)[0]}</span>
-                      <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
-                        <p className="shrink-0 font-bold">{member.name}</p>
-                        <p className="shrink-0 text-xs text-muted">{member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 미입력"} · {member.school ?? "학교 미입력"}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {activePanel === "meeting" && (
-              <MeetingPanel
-                members={room.members}
-                me={myId}
-                settlements={settlements.data}
-                settlementError={settlements.error}
-                confirming={confirming}
-                onConfirm={handleConfirm}
-                onBack={() => openPanel(null)}
-              />
-            )}
-            {(activePanel === null || activePanel === "notice") && (
-              <RoomNotices
-                appointment={appointment.data}
-                settlements={settlements.data}
-                error={appointment.error || settlements.error}
-                expanded={selectedNotice}
-                onOpen={activePanel === null ? (notice) => openPanel("notice", notice) : undefined}
-              />
-            )}
-          </div>
-        </aside>
-      </main>
-    </SiteFrame>
+        <div id="room-panel" className="mt-5 border-t border-line pt-5">
+          {activePanel === "ladder" && (
+            <LadderPanel
+              roomId={roomId}
+              members={room.members}
+              myId={myId}
+              game={ladder.game}
+              playId={ladder.playId}
+              onStarted={ladder.refresh}
+              onClose={() => openPanel(null)}
+            />
+          )}
+          {activePanel === "settlement" && (
+            <SettlementPanel
+              room={room}
+              me={myId}
+              settlements={settlements.data}
+              loadError={settlements.error}
+              refresh={settlements.refresh}
+            />
+          )}
+          {activePanel === "appointment" && (
+            <AppointmentPanel
+              room={room}
+              me={myId}
+              appointment={appointment.data}
+              loadError={appointment.error}
+              refresh={appointment.refresh}
+              onNotice={() => openPanel("notice", "appointment")}
+            />
+          )}
+          {activePanel === "members" && (
+            <>
+              <h3 className="text-lg font-black">그룹원 정보</h3>
+              <ul className="mt-3 grid gap-2">
+                {room.members.filter((member) => member.id !== myId).map((member) => (
+                  <li key={member.id} className="flex items-center gap-3 rounded-xl bg-surface p-3">
+                    <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full bg-brand-soft font-black text-brand">{Array.from(member.name)[0]}</span>
+                    <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
+                      <p className="shrink-0 font-bold">{member.name}</p>
+                      <p className="shrink-0 text-xs text-muted">{member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 미입력"} · {member.school ?? "학교 미입력"}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {activePanel === "meeting" && (
+            <MeetingPanel
+              members={room.members}
+              me={myId}
+              settlements={settlements.data}
+              settlementError={settlements.error}
+              confirming={confirming}
+              onConfirm={handleConfirm}
+              onBack={() => openPanel(null)}
+            />
+          )}
+          {(activePanel === null || activePanel === "notice") && (
+            <RoomNotices
+              appointment={appointment.data}
+              settlements={settlements.data}
+              error={appointment.error || settlements.error}
+              expanded={selectedNotice}
+              onOpen={activePanel === null ? (notice) => openPanel("notice", notice) : undefined}
+            />
+          )}
+        </div>
+      </aside>
+    </main>
   );
 }
