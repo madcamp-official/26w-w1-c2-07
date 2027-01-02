@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { errorText } from "@/lib/errors";
+import { useFormValidation } from "./useFormValidation";
 
 type Props = { onSend: (body: string) => Promise<void> };
 
@@ -9,6 +10,7 @@ export function MessageInput({ onSend }: Props) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const validation = useFormValidation({});
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -36,7 +38,7 @@ export function MessageInput({ onSend }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3">
+    <form onSubmit={handleSubmit} {...validation.formProps} className="mt-3">
       {error && (
         <p role="alert" className="mb-2 text-sm text-red-700">
           {error}
@@ -45,7 +47,8 @@ export function MessageInput({ onSend }: Props) {
       <div className="flex items-end gap-2">
         <textarea
           aria-label="메시지"
-          placeholder="메시지 입력"
+          name="message"
+          placeholder="메시지 입력 · 최대 500자"
           className="control resize-none"
           rows={1}
           maxLength={500}
@@ -53,11 +56,13 @@ export function MessageInput({ onSend }: Props) {
           readOnly={sending}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
+          {...validation.fieldProps("message")}
         />
         <button type="submit" className="action shrink-0" disabled={sending || !text.trim()}>
           보내기
         </button>
       </div>
+      {validation.error("message")}
     </form>
   );
 }

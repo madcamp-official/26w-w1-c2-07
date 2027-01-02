@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { getTastes, saveProfile } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { SCHOOLS, TASTE_COUNT, type ProfileInput, type Taste } from "@/lib/types";
+import { useFormValidation } from "./useFormValidation";
 
 const CLASS_NUMBERS = [1, 2, 3];
 const CATEGORIES = [
@@ -16,6 +17,7 @@ const CATEGORIES = [
 ] as const;
 const MBTI_AXES = ["EI", "SN", "FT", "JP"];
 const chip = "chip rounded-xl border-line px-3 py-2 text-sm font-bold has-checked:border-brand has-checked:bg-brand-soft has-checked:text-brand has-focus-visible:outline-brand";
+type FieldValidation = Pick<ReturnType<typeof useFormValidation>, "fieldProps" | "error">;
 
 type Props = { profile: ProfileInput | null; onSaved: () => void };
 
@@ -24,6 +26,18 @@ export function ProfileForm({ profile, onSaved }: Props) {
   const [tasteIds, setTasteIds] = useState<number[]>(profile?.taste_ids ?? []);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const validation = useFormValidation({
+    name: { missing: "이름을 입력해 주세요.", invalid: "이름은 공백만 입력할 수 없어요." },
+    age: { missing: "나이를 입력해 주세요.", invalid: "15~30 사이의 정수를 입력해 주세요." },
+    class_no: { missing: "분반을 선택해 주세요." },
+    school: { missing: "학교를 선택해 주세요." },
+    gender: { missing: "본인 성별을 선택해 주세요." },
+    gender_preference: { missing: "상대 성별 선호를 선택해 주세요." },
+    mbti_EI: { missing: "E 또는 I를 선택해 주세요." },
+    mbti_SN: { missing: "S 또는 N을 선택해 주세요." },
+    mbti_FT: { missing: "F 또는 T를 선택해 주세요." },
+    mbti_JP: { missing: "J 또는 P를 선택해 주세요." },
+  });
 
   useEffect(() => {
     getTastes().then(setTastes, (e) => setError(errorText(e)));
@@ -62,7 +76,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid items-stretch gap-5 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+    <form onSubmit={handleSubmit} {...validation.formProps} className="grid items-stretch gap-5 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
       <section className="card order-2 flex flex-col gap-4 md:order-1">
         <h2 className="text-2xl font-black">기본 정보</h2>
         <div className="grid grid-cols-2 gap-3">
@@ -70,20 +84,24 @@ export function ProfileForm({ profile, onSaved }: Props) {
             이름
             <input
               name="name"
+              {...validation.fieldProps("name")}
               className="control"
               defaultValue={profile?.name}
+              placeholder="이름 입력 · 최대 5자"
               required
               maxLength={5}
               pattern=".*\S.*"
               title="이름을 입력해주세요."
               autoComplete="name"
             />
+            {validation.error("name")}
           </label>
 
           <label className="field">
               나이
               <input
                 name="age"
+                {...validation.fieldProps("age")}
                 type="number"
                 inputMode="numeric"
                 className="control"
@@ -92,10 +110,11 @@ export function ProfileForm({ profile, onSaved }: Props) {
                 min={15}
                 max={30}
               />
+              {validation.error("age")}
             </label>
           <label className="field">
             분반
-            <select name="class_no" className="control" defaultValue={profile?.class_no ?? ""} required>
+            <select name="class_no" {...validation.fieldProps("class_no")} className="control" defaultValue={profile?.class_no ?? ""} required>
               <option value="" disabled>
                 선택
               </option>
@@ -105,11 +124,12 @@ export function ProfileForm({ profile, onSaved }: Props) {
                 </option>
               ))}
             </select>
+            {validation.error("class_no")}
           </label>
 
           <label className="field">
             학교
-            <select name="school" className="control" defaultValue={profile?.school ?? ""} required>
+            <select name="school" {...validation.fieldProps("school")} className="control" defaultValue={profile?.school ?? ""} required>
               <option value="" disabled>
                 선택
               </option>
@@ -117,12 +137,14 @@ export function ProfileForm({ profile, onSaved }: Props) {
                 <option key={school}>{school}</option>
               ))}
             </select>
+            {validation.error("school")}
           </label>
 
         </div>
 
         <Choices
           name="gender"
+          validation={validation}
           legend="본인 성별"
           options={[
             ["male", "남"],
@@ -130,11 +152,12 @@ export function ProfileForm({ profile, onSaved }: Props) {
           ]}
           value={profile?.gender}
         />
-        <MbtiChoices name="mbti" legend="본인 MBTI · 4개 지표 필수" value={profile?.mbti} required />
+        <MbtiChoices name="mbti" legend="본인 MBTI · 4개 지표 필수" value={profile?.mbti} required validation={validation} />
         <p className="text-sm text-muted">이름, 나이, 분반, 학교, MBTI는 매칭된 그룹원에게 보여요.</p>
         <h2 className="border-t border-line pt-4 text-2xl font-black">상대 선호</h2>
         <Choices
           name="gender_preference"
+          validation={validation}
           legend="상대 성별 선호"
           options={[
             ["same", "동성"],
@@ -212,29 +235,32 @@ type ChoicesProps = {
   legend: string;
   options: [value: string, label: string][];
   value?: string | null;
+  validation: FieldValidation;
 };
 
-function Choices({ name, legend, options, value }: ChoicesProps) {
+function Choices({ name, legend, options, value, validation }: ChoicesProps) {
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(([key, label]) => (
           <label key={key} className={chip}>
-            <input type="radio" name={name} value={key} defaultChecked={value === key} required className="sr-only" />
+            <input type="radio" name={name} {...validation.fieldProps(name)} value={key} defaultChecked={value === key} required className="sr-only" />
             {label}
           </label>
         ))}
       </div>
+      {validation.error(name)}
     </fieldset>
   );
 }
 
-function MbtiChoices({ name, legend, value, required = false }: {
+function MbtiChoices({ name, legend, value, required = false, validation }: {
   name: string;
   legend: string;
   value?: string | null;
   required?: boolean;
+  validation?: FieldValidation;
 }) {
   const [selected, setSelected] = useState(() =>
     MBTI_AXES.map((axis, index) => {
@@ -259,7 +285,7 @@ function MbtiChoices({ name, legend, value, required = false }: {
               const buttonClass = "grid min-h-9 min-w-8 place-items-center px-2 text-sm font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand";
               return required ? (
                 <label key={letter} className={`${buttonClass} cursor-pointer has-checked:bg-brand-soft has-checked:text-brand has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand`}>
-                  <input type="radio" name={`${name}_${axis}`} value={letter} defaultChecked={checked} required className="sr-only" />
+                  <input type="radio" name={`${name}_${axis}`} {...validation?.fieldProps(`${name}_${axis}`)} value={letter} defaultChecked={checked} required className="sr-only" />
                   {letter}
                 </label>
               ) : (
@@ -280,6 +306,9 @@ function MbtiChoices({ name, legend, value, required = false }: {
           </div>
         ))}
       </div>
+      {required && MBTI_AXES.map((axis) => (
+        <span key={axis}>{validation?.error(`${name}_${axis}`)}</span>
+      ))}
     </fieldset>
   );
 }

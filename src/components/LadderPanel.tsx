@@ -5,6 +5,7 @@ import { startLadder } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { LADDER_HEIGHT, ladderCaught, ladderSteps, ladderTrail, rungY } from "@/lib/ladder";
 import type { LadderGame, Member } from "@/lib/types";
+import { useFormValidation } from "./useFormValidation";
 
 const STEP_MS = 700; // 가로줄 하나를 지나는 시간
 const COLUMN = 82; // 세로줄 사이의 간격(px)
@@ -82,6 +83,7 @@ type SetupProps = {
 function Setup({ names, items, onChange, onStart }: SetupProps) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
+  const validation = useFormValidation({});
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -97,19 +99,21 @@ function Setup({ names, items, onChange, onStart }: SetupProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} {...validation.formProps}>
       <p className="mt-1.5 text-[15px] text-muted">걸릴 항목을 적어 주세요. 빈칸은 통과예요.</p>
       <Board
         names={names}
         items={items.map((item, i) => (
           <input
             key={i}
+            name={`item_${i}`}
             aria-label={`${i + 1}번째 칸의 항목`}
-            placeholder="직접 입력"
+            placeholder="최대 10자"
             maxLength={10}
             value={item}
             readOnly={starting}
             onChange={(event) => onChange(items.map((old, j) => (j === i ? event.target.value : old)))}
+            {...validation.fieldProps(`item_${i}`)}
             // iPhone은 16px보다 작은 입력칸을 누르면 화면을 확대하므로 좁은 화면에서는 글자를 키운다.
             className={`${ITEM} bg-white px-1 text-base font-bold placeholder:text-xs placeholder:font-normal placeholder:text-muted lg:text-xs ${
               item.trim() ? "border-brand" : "border-line"
@@ -124,6 +128,7 @@ function Setup({ names, items, onChange, onStart }: SetupProps) {
           </p>
         </foreignObject>
       </Board>
+      {items.map((_, i) => <span key={i}>{validation.error(`item_${i}`)}</span>)}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {error}
