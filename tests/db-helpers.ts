@@ -92,6 +92,7 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0012_appointments.sql"));
     await db.exec(readSql("migrations/0013_settlements.sql"));
     await db.exec(readSql("migrations/0014_ladder_game.sql"));
+    await db.exec(readSql("migrations/0015_ladder_items.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);

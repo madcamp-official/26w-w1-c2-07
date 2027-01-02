@@ -314,10 +314,12 @@ export async function getLadder(roomId: string): Promise<LadderGame | null> {
   return (data as LadderGame[])[0] ?? null;
 }
 
+// items는 사다리 아래쪽에 적은 항목이다. 왼쪽부터 그룹원 수만큼 보내고 안 적은 칸은 빈 문자열로 둔다(통과가 된다).
+// 이름 자리는 시작할 때 섞이므로 화면의 이름 순서는 받아온 players로 다시 그린다.
 // seenId는 화면에서 마지막으로 본 게임의 id, 본 적이 없으면 null이다.
 // 그 사이 다른 사람이 시작했으면 새로 만들지 않는다. 어느 쪽이든 결과는 getLadder로 확인한다.
-export async function startLadder(roomId: string, seenId: number | null): Promise<void> {
-  const { error } = await supabase.rpc("start_ladder", { p_room_id: roomId, p_seen_id: seenId });
+export async function startLadder(roomId: string, items: string[], seenId: number | null): Promise<void> {
+  const { error } = await supabase.rpc("start_ladder", { p_room_id: roomId, p_items: items, p_seen_id: seenId });
   if (error) throw new Error(error.message);
 }
 
