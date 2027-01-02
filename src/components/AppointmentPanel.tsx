@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { agreeAppointment, proposeAppointment } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import type { Appointment, Room } from "@/lib/types";
+import { useFormValidation } from "./useFormValidation";
 
 export const formatAppointmentTime = new Intl.DateTimeFormat("ko-KR", {
   month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul",
@@ -21,6 +22,11 @@ type Props = {
 export function AppointmentPanel({ room, me, appointment, loadError, refresh, onNotice }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const validation = useFormValidation({
+    date: { missing: "날짜를 선택해 주세요.", invalid: "유효한 날짜를 입력해 주세요." },
+    time: { missing: "시간을 선택해 주세요.", invalid: "유효한 시간을 입력해 주세요." },
+    place: { missing: "장소를 입력해 주세요.", invalid: "장소를 입력해 주세요." },
+  });
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -43,7 +49,7 @@ export function AppointmentPanel({ room, me, appointment, loadError, refresh, on
     const value = (name: string) => String(form.get(name) ?? "").trim();
     const input = { date: value("date"), time: value("time"), place: value("place"), memo: value("memo") };
     if (!input.place) {
-      setError("장소를 입력해 주세요.");
+      validation.showError(event.currentTarget, "place", "장소를 입력해 주세요.");
       return;
     }
     void run(() => proposeAppointment(room.id, input));
@@ -75,13 +81,29 @@ export function AppointmentPanel({ room, me, appointment, loadError, refresh, on
         </div>
       )}
       {showForm && (
-        <form method="post" onSubmit={handleSubmit} className="grid gap-2">
+        <form method="post" onSubmit={handleSubmit} {...validation.formProps} className="grid gap-2">
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="field font-bold">날짜<input className="control" name="date" type="date" required /></label>
-            <label className="field font-bold">시간<input className="control" name="time" type="time" required /></label>
+            <label className="field font-bold">
+              날짜
+              <input className="control" name="date" type="date" required {...validation.fieldProps("date")} />
+              {validation.error("date")}
+            </label>
+            <label className="field font-bold">
+              시간
+              <input className="control" name="time" type="time" required {...validation.fieldProps("time")} />
+              {validation.error("time")}
+            </label>
           </div>
-          <label className="field font-bold">장소<input className="control" name="place" placeholder="만날 장소" required maxLength={50} /></label>
-          <label className="field font-bold">메모 · 선택<textarea className="control resize-y" name="memo" rows={2} maxLength={200} /></label>
+          <label className="field font-bold">
+            장소
+            <input className="control" name="place" placeholder="만날 장소 · 최대 50자" required maxLength={50} pattern=".*\S.*" {...validation.fieldProps("place")} />
+            {validation.error("place")}
+          </label>
+          <label className="field font-bold">
+            메모 · 선택
+            <textarea className="control resize-y" name="memo" placeholder="최대 200자" rows={2} maxLength={200} {...validation.fieldProps("memo")} />
+            {validation.error("memo")}
+          </label>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <button type="submit" className="action" disabled={busy || Boolean(loadError)}>{busy ? "제안하는 중…" : "제안하기"}</button>
         </form>

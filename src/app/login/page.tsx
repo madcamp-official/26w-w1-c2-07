@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { useFormValidation } from "@/components/useFormValidation";
 import { isSignedIn, signIn, signUp } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import styles from "./login.module.css";
@@ -11,8 +12,13 @@ export default function LoginPage() {
   const router = useRouter();
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState("");
-  const [passwordMismatch, setPasswordMismatch] = useState(false);
   const [busy, setBusy] = useState(false);
+  const validation = useFormValidation({
+    login_id: { missing: "아이디를 입력해 주세요." },
+    password: { missing: "비밀번호를 입력해 주세요.", tooShort: "비밀번호는 6자 이상 입력해 주세요." },
+    password_confirmation: { missing: "비밀번호를 다시 입력해 주세요." },
+    join_code: { missing: "참여 코드를 입력해 주세요." },
+  });
 
   // 이미 로그인되어 있으면 홈으로 보낸다.
   useEffect(() => {
@@ -35,15 +41,12 @@ export default function LoginPage() {
     const text = (name: string) => String(form.get(name) ?? "");
     const password = text("password");
     setError("");
-    setPasswordMismatch(false);
-
     if (isNew && password !== text("password_confirmation")) {
-      setPasswordMismatch(true);
-      const confirmation = formElement.elements.namedItem("password_confirmation");
-      if (confirmation instanceof HTMLInputElement) confirmation.focus();
+      validation.showError(formElement, "password_confirmation", "비밀번호 확인이 일치하지 않아요.");
       return;
     }
 
+    validation.clear();
     setBusy(true);
     try {
       if (isNew) await signUp(text("login_id"), password, text("join_code"));
@@ -80,6 +83,7 @@ export default function LoginPage() {
       <form
         method="post"
         onSubmit={handleSubmit}
+        {...validation.formProps}
         className={styles.form}
         aria-labelledby="auth-title"
         aria-busy={busy}
@@ -93,24 +97,28 @@ export default function LoginPage() {
           아이디
           <input
             name="login_id"
+            {...validation.fieldProps("login_id")}
             placeholder="영문 소문자와 숫자 4–20자"
             required
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
           />
+          {validation.error("login_id")}
         </label>
         <label className={styles.field}>
           비밀번호
           <input
             key={String(isNew)}
             name="password"
+            {...validation.fieldProps("password")}
             type="password"
-            placeholder="비밀번호 입력"
+            placeholder={isNew ? "비밀번호 입력 · 6자 이상" : "비밀번호 입력"}
             required
             minLength={isNew ? 6 : undefined}
             autoComplete={isNew ? "new-password" : "current-password"}
           />
+          {validation.error("password")}
         </label>
         {isNew && (
           <>
@@ -118,30 +126,26 @@ export default function LoginPage() {
               비밀번호 확인
               <input
                 name="password_confirmation"
+                {...validation.fieldProps("password_confirmation")}
                 type="password"
                 placeholder="비밀번호 다시 입력"
                 required
                 autoComplete="new-password"
-                aria-invalid={passwordMismatch || undefined}
-                aria-describedby={passwordMismatch ? "password-mismatch" : undefined}
-                onChange={() => setPasswordMismatch(false)}
               />
+              {validation.error("password_confirmation")}
             </label>
-            {passwordMismatch && (
-              <p id="password-mismatch" role="alert" className={styles.error}>
-                비밀번호 확인이 일치하지 않아요.
-              </p>
-            )}
             <label className={styles.field}>
               참여 코드
               <input
                 name="join_code"
+                {...validation.fieldProps("join_code")}
                 placeholder="캠프 참여 코드"
                 required
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
               />
+              {validation.error("join_code")}
             </label>
           </>
         )}
@@ -156,7 +160,7 @@ export default function LoginPage() {
           onClick={() => {
             setIsNew(!isNew);
             setError("");
-            setPasswordMismatch(false);
+            validation.clear();
           }}
         >
           {isNew ? "로그인으로 돌아가기" : "회원가입"}

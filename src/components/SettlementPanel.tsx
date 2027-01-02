@@ -4,8 +4,10 @@ import { useId, useState, type FormEvent } from "react";
 import { confirmPayment, createSettlement } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import type { Room, Settlement } from "@/lib/types";
+import { useFormValidation } from "./useFormValidation";
 
 const numberFormat = new Intl.NumberFormat("ko-KR");
+const MAX_AMOUNT = 10_000_000;
 export const won = (amount: number) => `${numberFormat.format(amount)}원`;
 
 type Props = {
@@ -18,17 +20,20 @@ type Props = {
 
 export function SettlementPanel({ room, me, settlements, loadError, refresh }: Props) {
   const titleId = useId();
-  const titleErrorId = `${titleId}-error`;
   const [amount, setAmount] = useState("");
-  const [titleMissing, setTitleMissing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [startAfter, setStartAfter] = useState<number>();
   const current = settlements?.[0];
   const members = room.members.length;
+  const amountError = `결제 총액은 ${won(members)} 이상 ${won(MAX_AMOUNT)} 이하의 정수로 입력해 주세요.`;
+  const validation = useFormValidation({
+    title: { missing: "정산 제목을 입력해 주세요.", invalid: "정산 제목을 입력해 주세요." },
+    amount: { missing: "결제 총액을 입력해 주세요.", invalid: amountError },
+  });
   const myName = room.members.find((member) => member.id === me)?.name;
   const showCreate = settlements !== undefined && (!current || (current.done && current.id === startAfter));
-  const validAmount = Number.isInteger(Number(amount)) && Number(amount) >= members && Number(amount) <= 10_000_000 && members > 0;
+  const validAmount = Number.isInteger(Number(amount)) && Number(amount) >= members && Number(amount) <= MAX_AMOUNT && members > 0;
   const preview = validAmount ? Math.floor(Number(amount) / members) : 0;
 
   async function run(action: () => Promise<void>) {
@@ -50,12 +55,11 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
     event.preventDefault();
     const title = String(new FormData(event.currentTarget).get("title") ?? "").trim();
     if (!title) {
-      setTitleMissing(true);
-      event.currentTarget.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+      validation.showError(event.currentTarget, "title", "정산 제목을 입력해 주세요.");
       return;
     }
     if (!validAmount) {
-      setError("결제 총액을 확인해 주세요.");
+      validation.showError(event.currentTarget, "amount", amountError);
       return;
     }
     void run(async () => {
@@ -86,7 +90,7 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
         </div>
       )}
       {showCreate && (
-        <form method="post" onSubmit={handleSubmit} className="grid gap-3">
+        <form method="post" onSubmit={handleSubmit} {...validation.formProps} className="grid gap-3">
           <div className="grid grid-cols-2 gap-2">
             <div className="field font-bold">
               <label htmlFor={titleId}>정산 제목 <span aria-hidden="true" className="text-red-700">*</span></label>
@@ -96,23 +100,16 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
                 className="control"
                 required
                 maxLength={30}
-                placeholder="예: 저녁 식사"
-                aria-invalid={titleMissing || undefined}
-                aria-describedby={titleMissing ? titleErrorId : undefined}
-                onInvalid={(event) => {
-                  event.preventDefault();
-                  setTitleMissing(true);
-                  event.currentTarget.focus();
-                }}
-                onChange={(event) => {
-                  if (event.currentTarget.value.trim()) setTitleMissing(false);
-                }}
+                pattern=".*\S.*"
+                placeholder="예: 저녁 식사 · 최대 30자"
+                {...validation.fieldProps("title")}
               />
-              {titleMissing && <p id={titleErrorId} role="alert" className="text-xs text-red-700">정산 제목을 입력해 주세요.</p>}
+              {validation.error("title")}
             </div>
             <label className="field font-bold">
               결제 총액
-              <input name="amount" className="control" type="number" inputMode="numeric" min={members} max={10_000_000} step={1} required value={amount} onChange={(event) => setAmount(event.target.value)} />
+              <input name="amount" className="control" type="number" inputMode="numeric" min={members} max={MAX_AMOUNT} step={1} required value={amount} onChange={(event) => setAmount(event.target.value)} {...validation.fieldProps("amount")} />
+              {validation.error("amount")}
             </label>
           </div>
           <div className="flex flex-wrap justify-between gap-1 text-xs text-muted">
@@ -122,7 +119,7 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
           <Amounts share={preview} recipients={members - 1} />
           <p className="text-xs text-muted">확정하면 공지사항에서 정산 내역을 볼 수 있어요.</p>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          <button type="submit" className="action" disabled={busy || !validAmount || !me || Boolean(loadError)}>
+          <button type="submit" className="action" disabled={busy || !me || Boolean(loadError)}>
             {busy ? "요청하는 중…" : "정산 확정"}
           </button>
         </form>
@@ -149,7 +146,7 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
             })}
           </ul>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {current.done && <button type="button" className="action-outline" onClick={() => { setStartAfter(current.id); setError(""); setTitleMissing(false); }}>새 정산 만들기</button>}
+          {current.done && <button type="button" className="action-outline" onClick={() => { setStartAfter(current.id); setError(""); validation.clear(); }}>새 정산 만들기</button>}
         </>
       )}
     </section>
