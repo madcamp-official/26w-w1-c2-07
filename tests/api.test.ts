@@ -176,3 +176,29 @@ test("약속 제안은 한국 시각으로 보내고, 동의는 약속 번호만
     { path: "/rest/v1/rpc/agree_appointment", body: { p_appointment_id: 3 } },
   ]);
 });
+
+test("가장 최근 사다리 타기를 불러오고, 한 적이 없으면 null을 돌려준다", async () => {
+  const { getLadder } = await import("@/lib/api");
+  const game = { id: 2, starter_id: "u1", players: ["u1", "u2"], missions: ["사진 찍기", "인사 먼저"], rungs: [0, 0] };
+  const urls: URL[] = [];
+  let rows: unknown[] = [game];
+  vi.stubGlobal("fetch", async (url: string | URL) => {
+    urls.push(new URL(url));
+    return Response.json(rows);
+  });
+  expect(await getLadder("r1")).toEqual(game);
+  expect(Object.fromEntries(urls[0].searchParams)).toMatchObject({ room_id: "eq.r1", order: "id.desc", limit: "1" });
+  rows = [];
+  expect(await getLadder("r1")).toBeNull();
+});
+
+test("사다리 타기를 시작할 때 마지막으로 본 게임 번호를 함께 보낸다", async () => {
+  const { startLadder } = await import("@/lib/api");
+  const calls = stubRpc(3);
+  await startLadder("r1", null);
+  await startLadder("r1", 2);
+  expect(calls).toEqual([
+    { path: "/rest/v1/rpc/start_ladder", body: { p_room_id: "r1", p_seen_id: null } },
+    { path: "/rest/v1/rpc/start_ladder", body: { p_room_id: "r1", p_seen_id: 2 } },
+  ]);
+});
