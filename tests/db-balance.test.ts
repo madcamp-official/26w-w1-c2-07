@@ -18,7 +18,7 @@ describe("밸런스 게임", () => {
       option_a: "뜨끈한 국물",
       option_b: "바삭한 치킨",
     });
-    for (const id of [1, 2, 3]) {
+    for (let id = 1; id <= 33; id++) {
       expect((await next(1))?.id).toBe(id);
       await vote(1, id, "A");
     }
@@ -28,9 +28,8 @@ describe("밸런스 게임", () => {
   test("넘긴 질문은 나머지 질문을 본 뒤에 다시 나온다", async () => {
     await request(1);
     expect((await next(1, 1))?.id).toBe(2);
-    expect((await next(1, 3))?.id).toBe(1);
-    await vote(1, 2, "A");
-    await vote(1, 3, "A");
+    expect((await next(1, 33))?.id).toBe(1);
+    for (let id = 2; id <= 33; id++) await vote(1, id, "A");
     expect((await next(1, 1))?.id).toBe(1);
   });
 
