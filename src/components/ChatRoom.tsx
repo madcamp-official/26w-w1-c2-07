@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { confirmMeeting, getAppointment, getMessages, getMyId, getRoom, onAppointmentChange, onMessage, sendMessage } from "@/lib/api";
+import { confirmMeeting, getAppointment, getMessages, getMyId, getRoom, getSettlements, onAppointmentChange, onMessage, onSettlementChange, sendMessage } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { mergeMessages } from "@/lib/messages";
 import type { Message, Room } from "@/lib/types";
@@ -11,6 +11,7 @@ import { AppointmentPanel } from "./AppointmentPanel";
 import { LadderPanel } from "./LadderPanel";
 import { MessageInput } from "./MessageInput";
 import { MessageList } from "./MessageList";
+import { SettlementPanel } from "./SettlementPanel";
 import { SiteFrame } from "./SiteFrame";
 import { useLadder } from "./useLadder";
 import { useRoomResource } from "./useRoomResource";
@@ -85,6 +86,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
 
   const canEnter = Boolean(room);
   const appointment = useRoomResource(roomId, canEnter, getAppointment, onAppointmentChange);
+  const settlements = useRoomResource(roomId, canEnter, getSettlements, onSettlementChange);
   useEffect(() => {
     if (!canEnter) return;
     const refreshIfVisible = () => {
@@ -206,6 +208,15 @@ export function ChatRoom({ roomId }: { roomId: string }) {
             ))}
           </div>
           <div id="room-panel" className="mt-5 border-t border-line pt-5">
+            {activePanel === "settlement" && (
+              <SettlementPanel
+                room={room}
+                me={myId}
+                settlements={settlements.data}
+                loadError={settlements.error}
+                refresh={settlements.refresh}
+              />
+            )}
             {activePanel === "appointment" && (
               <AppointmentPanel
                 room={room}
