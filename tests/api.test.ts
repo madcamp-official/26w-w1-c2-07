@@ -120,3 +120,28 @@ test("메시지는 방과 내용만 보낸다", async () => {
   await sendMessage("r1", "안녕하세요");
   expect(calls).toEqual([{ path: "/rest/v1/messages", body: { room_id: "r1", body: "안녕하세요" } }]);
 });
+
+test("정산을 불러와 입금 여부와 완료 여부를 계산한다", async () => {
+  const { getSettlements } = await import("@/lib/api");
+  const row = { id: 2, payer_id: "u1", title: "카페", total: 20000, member_count: 4, per_person: 5000, created_at: "t" };
+  const paid = { user_id: "u2", paid_at: "2027-01-02" };
+  stubRpc([
+    { ...row, settlement_shares: [paid, { user_id: "u3", paid_at: null }] },
+    { ...row, id: 1, settlement_shares: [paid] },
+  ]);
+  expect(await getSettlements("r1")).toEqual([
+    { ...row, done: false, shares: [{ user_id: "u2", paid: true }, { user_id: "u3", paid: false }] },
+    { ...row, id: 1, done: true, shares: [{ user_id: "u2", paid: true }] },
+  ]);
+});
+
+test("정산 요청과 입금 확인은 각각의 DB 함수를 부른다", async () => {
+  const { confirmPayment, createSettlement } = await import("@/lib/api");
+  const calls = stubRpc(null);
+  await createSettlement("r1", "저녁 식사", 48000);
+  await confirmPayment(3, "u2");
+  expect(calls).toEqual([
+    { path: "/rest/v1/rpc/create_settlement", body: { p_room_id: "r1", p_title: "저녁 식사", p_total: 48000 } },
+    { path: "/rest/v1/rpc/confirm_payment", body: { p_settlement_id: 3, p_user_id: "u2" } },
+  ]);
+});

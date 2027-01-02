@@ -99,6 +99,7 @@
 | F7  | 모임 확인        | 만난 뒤 확인하면 그룹을 해제하고 다시 신청 가능                                                             | 필수     |
 | F8  | 밸런스 게임      | 매칭을 기다리는 동안 A/B 질문에 투표하고, 지금까지 투표한 모든 사람의 결과를 봄 (DB만 작성, 화면 추가 예정) | 선택     |
 | F9  | 약속 잡기        | 채팅방에서 날짜, 시간, 장소를 제안하고 4명이 모두 동의하면 확정 (DB만 작성, 화면 추가 예정)                 | 필수     |
+| F10 | N분의 1 정산     | 결제한 사람이 총액을 올리면 4명이 똑같이 나누고, 결제자가 입금을 확인 (DB와 API만 작성, 화면 추가 예정)     | 필수     |
 
 ### F1. 로그인
 
@@ -219,6 +220,18 @@
 - 제안과 확정은 채팅방에 시스템 메시지로 알린다.
 - 해제된 방에서는 제안하거나 동의할 수 없고, 기존 약속은 볼 수 있다.
 
+### F10. N분의 1 정산
+
+- 결제한 사람이 제목과 총액을 입력해 정산을 확정한다. 요청한 사람이 결제자가 되며, 다른 그룹원의 동의는 받지 않는다.
+- 항상 그룹원 전원이 똑같이 나눈다. 나누어떨어지지 않는 몇 원은 결제자가 부담한다.
+- 제목은 1~30자, 총액은 1인 부담액이 1원 이상이 되는 금액부터 1,000만 원까지다.
+- 확정하면 바로 채팅방의 공지로 표시된다.
+- 결제자만 나머지 그룹원의 입금을 한 명씩 확인한다. 모두 확인하면 정산이 완료된다.
+- 한 방에서 진행 중인 정산은 하나다. 완료되면 누구나 새로 만들 수 있다.
+- 정산 수정, 취소, 입금 확인 취소 기능은 없다. 실제 송금은 서비스 밖에서 한다.
+- 정산 요청과 완료는 채팅방에 시스템 메시지로 알린다.
+- 정산이 끝나지 않아도 그룹을 해제할 수 있다. 해제된 방에서는 정산을 만들거나 입금을 확인할 수 없고, 기존 정산은 볼 수 있다.
+
 ### 공통 조건
 
 - 접근 권한은 화면이 아니라 DB에서 검사한다.
@@ -262,7 +275,7 @@
 | S05 프로필 수정 `/profile`        | 기존 프로필 정보, 취향 및 선호 선택, 저장 버튼                                                                                            | 정보 수정 후 저장                                        | S03과 동일한 입력 규칙. 대기 중에 수정하면 대기는 유지되고, 바뀐 정보로 매칭을 다시 검사                                                                                                                 |
 | S06 매칭 완료 `/`                 | 매칭 완료 안내, 공통 취향, "채팅으로 가기"·"나중에" 버튼                                                                                  | 그룹 채팅방 입장                                         | 성별 선호 조건을 충족하고 4명 모두의 공통 취향이 1개 이상인 4인 그룹 자동 생성·참여. 별도 수락·거절 없음. "나중에"를 누르면 홈에 남고 매칭은 유지                                                        |
 | S07 그룹 채팅방 `/rooms/[id]`     | 상단 그룹원 정보 메뉴, 공통 취향, 공지사항 영역, 메시지, 입력창, 약속·정산·공지·미니게임·만남 완료 메뉴                                   | 채팅, 그룹원 프로필 및 개별 매칭 이유 확인, 각 기능 이용 | 본인 제외 3명의 개별 매칭 이유 표시(추가 예정). 공지사항 영역과 약속·정산·공지·미니게임 메뉴도 추가 예정. 공지 미등록 시 공지 영역은 빈칸. 그룹원 정보는 이름·나이·분반·학교·MBTI. 중도 탈퇴 기능 미제공 |
-| S08 약속 제안 및 확정 (추가 예정) | 날짜, 시간, 장소, 메모, 그룹원별 동의 상태, 제안·동의 버튼                                                                                | 약속 제안, 동의                                          | 약속은 방마다 1개. 약속 시각까지 동의 대기, 지나면 종료 후 새로 제안 가능. 전원 동의 시 약속 확정 및 공지 자동 등록                                                                                                                                      |
+| S08 약속 제안 및 확정 (추가 예정) | 날짜, 시간, 장소, 메모, 그룹원별 동의 상태, 제안·동의 버튼                                                                                | 약속 제안, 동의                                          | 약속은 방마다 1개. 약속 시각까지 동의 대기, 지나면 종료 후 새로 제안 가능. 전원 동의 시 약속 확정 및 공지 자동 등록                                                                                      |
 | S09 N분의 1 정산 (추가 예정)      | 정산 제목, 총액, 결제자, 참여 인원, 1인 부담액, 그룹원별 입금 상태                                                                        | 정산 요청·확정, 요청자의 입금 확인 및 완료 처리          | 균등 분배만 허용. 그룹원 별도 동의 없이 요청자 확정 시 공지 자동 등록                                                                                                                                    |
 | S10 공지사항 (추가 예정)          | 등록된 약속·정산 공지 목록 및 상세                                                                                                        | 공지 및 관련 약속·정산 확인                              | 약속·정산 확정 시 자동 등록. 직접 공지 작성 불가                                                                                                                                                         |
 | S11 미니게임 (추가 예정)          | 게임 선택, 참여 그룹원, 시작 버튼, 진행 화면, 결과                                                                                        | 미니게임 진행, 채팅방 복귀                               | 사다리 타기 등 친목 게임. 매칭·정산·그룹 해제에 영향 없음                                                                                                                                                |
@@ -270,15 +283,15 @@
 
 ### 주요 상태 및 정책
 
-| 기능      | 상태 전이                                                        |
-| --------- | ---------------------------------------------------------------- |
-| 매칭      | 미매칭 → 대기 → 조건 충족 시 자동 매칭 → 활성 그룹               |
+| 기능      | 상태 전이                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------- |
+| 매칭      | 미매칭 → 대기 → 조건 충족 시 자동 매칭 → 활성 그룹                                                      |
 | 약속      | 제안 없음 → 제안 및 동의 대기 → 전원 동의 → 확정 및 공지 등록. 확정 전에 약속 시각이 지나면 → 제안 없음 |
-| 정산      | 작성 → 요청자 확정 및 공지 등록 → 그룹원별 입금 확인 → 완료      |
-| 공지      | 미등록(채팅방 공지 영역 빈칸) → 약속 또는 정산 확정 시 자동 등록 |
-| 만남 완료 | 확인 전 → 1명 확인 → 2명 확인 → 그룹 해제 → 미매칭               |
+| 정산      | 작성 → 요청자 확정 및 공지 등록 → 그룹원별 입금 확인 → 완료                                             |
+| 공지      | 미등록(채팅방 공지 영역 빈칸) → 약속 또는 정산 확정 시 자동 등록                                        |
+| 만남 완료 | 확인 전 → 1명 확인 → 2명 확인 → 그룹 해제 → 미매칭                                                      |
 
-약속은 DB만 작성했고 화면은 추가 예정이다. 정산과 공지 화면도 추가 예정이다. 매칭 대기 상태는 새로고침 및 재접속 시에도 복구한다. 약속·정산의 진행 순서는 강제하지 않으며 그룹 해제 전까지 사용할 수 있다.
+약속은 DB만, 정산은 DB와 API만 작성했고 화면은 추가 예정이다. 공지 화면도 추가 예정이다. 매칭 대기 상태는 새로고침 및 재접속 시에도 복구한다. 약속·정산의 진행 순서는 강제하지 않으며 그룹 해제 전까지 사용할 수 있다.
 
 ### 취향 목록
 
@@ -314,6 +327,10 @@ erDiagram
   profiles |o--o{ appointments : "제안자"
   appointments ||--o{ appointment_agreements : "동의"
   profiles ||--o{ appointment_agreements : ""
+  rooms ||--o{ settlements : "정산"
+  profiles ||--o{ settlements : "결제자"
+  settlements ||--o{ settlement_shares : "입금"
+  profiles ||--o{ settlement_shares : ""
 
   auth_users {
     uuid id PK
@@ -385,6 +402,21 @@ erDiagram
     uuid user_id PK, FK
     timestamptz agreed_at
   }
+  settlements {
+    int id PK
+    uuid room_id FK
+    uuid payer_id FK
+    text title
+    int total
+    int member_count
+    int per_person
+    timestamptz created_at
+  }
+  settlement_shares {
+    int settlement_id PK, FK
+    uuid user_id PK, FK
+    timestamptz paid_at
+  }
   camp_settings {
     int id PK
     text join_code
@@ -395,17 +427,19 @@ erDiagram
 
 ### 테이블 목록
 
-| 테이블명         | 설명                                   |
-| ---------------- | -------------------------------------- |
-| `camp_settings`  | 참여 코드. 사용자는 조회 불가          |
-| `profiles`       | 참가자 정보, 상대 선호, 매칭 대기 여부 |
-| `tastes`         | 취향 목록(6개 분야)                    |
-| `profile_tastes` | 내가 고른 취향                         |
-| `rooms`          | 매칭된 그룹의 채팅방                   |
-| `room_members`   | 방 참여자                              |
-| `messages`       | 채팅 메시지                            |
-| `appointments`   | 방에서 잡은 약속                       |
+| 테이블명                 | 설명                                   |
+| ------------------------ | -------------------------------------- |
+| `camp_settings`          | 참여 코드. 사용자는 조회 불가          |
+| `profiles`               | 참가자 정보, 상대 선호, 매칭 대기 여부 |
+| `tastes`                 | 취향 목록(6개 분야)                    |
+| `profile_tastes`         | 내가 고른 취향                         |
+| `rooms`                  | 매칭된 그룹의 채팅방                   |
+| `room_members`           | 방 참여자                              |
+| `messages`               | 채팅 메시지                            |
+| `appointments`           | 방에서 잡은 약속                       |
 | `appointment_agreements` | 약속에 동의한 사람                     |
+| `settlements`            | 방에서 요청한 정산                     |
+| `settlement_shares`      | 정산에서 돈을 보낼 사람과 입금 여부    |
 
 ### 컬럼 설명
 
@@ -486,24 +520,45 @@ erDiagram
 
 #### `appointments` — 약속 (방마다 최대 한 줄)
 
-| 컬럼           | 나타내는 것                       | 값과 규칙                                         |
-| -------------- | --------------------------------- | ------------------------------------------------- |
-| `id`           | 약속 번호                         | 자동 증가                                         |
-| `room_id`      | 약속을 잡은 방                    | `rooms.id`. 방마다 하나                           |
-| `proposer_id`  | 제안한 사람                       | `profiles.id`. 계정을 삭제하면 `null`             |
-| `meet_at`      | 만나는 날짜와 시각                | 필수. 제안할 때 이후 시각이어야 함                |
-| `place`        | 장소                              | 필수, 1~50자                                      |
-| `memo`         | 메모                              | 200자까지, 없으면 `null`                          |
-| `created_at`   | 제안한 시각                       | 자동 기록                                         |
-| `confirmed_at` | 모두 동의해 확정된 시각           | 확정 전이면 `null`. `meet_at`도 지났으면 끝난 제안 |
+| 컬럼           | 나타내는 것             | 값과 규칙                                          |
+| -------------- | ----------------------- | -------------------------------------------------- |
+| `id`           | 약속 번호               | 자동 증가                                          |
+| `room_id`      | 약속을 잡은 방          | `rooms.id`. 방마다 하나                            |
+| `proposer_id`  | 제안한 사람             | `profiles.id`. 계정을 삭제하면 `null`              |
+| `meet_at`      | 만나는 날짜와 시각      | 필수. 제안할 때 이후 시각이어야 함                 |
+| `place`        | 장소                    | 필수, 1~50자                                       |
+| `memo`         | 메모                    | 200자까지, 없으면 `null`                           |
+| `created_at`   | 제안한 시각             | 자동 기록                                          |
+| `confirmed_at` | 모두 동의해 확정된 시각 | 확정 전이면 `null`. `meet_at`도 지났으면 끝난 제안 |
 
 #### `appointment_agreements` — 약속 동의 (동의한 사람마다 한 줄)
 
-| 컬럼             | 나타내는 것   | 값과 규칙                                    |
-| ---------------- | ------------- | -------------------------------------------- |
-| `appointment_id` | 동의한 약속   | `appointments.id`                            |
-| `user_id`        | 동의한 사람   | `profiles.id`. 줄이 없는 그룹원은 동의 대기  |
-| `agreed_at`      | 동의한 시각   | 자동 기록                                    |
+| 컬럼             | 나타내는 것 | 값과 규칙                                   |
+| ---------------- | ----------- | ------------------------------------------- |
+| `appointment_id` | 동의한 약속 | `appointments.id`                           |
+| `user_id`        | 동의한 사람 | `profiles.id`. 줄이 없는 그룹원은 동의 대기 |
+| `agreed_at`      | 동의한 시각 | 자동 기록                                   |
+
+#### `settlements` — 정산 (요청마다 한 줄)
+
+| 컬럼           | 나타내는 것               | 값과 규칙                                              |
+| -------------- | ------------------------- | ------------------------------------------------------ |
+| `id`           | 정산 번호                 | 자동 증가                                              |
+| `room_id`      | 정산하는 방               | `rooms.id`                                             |
+| `payer_id`     | 결제자이자 요청자         | `profiles.id`                                          |
+| `title`        | 정산 제목                 | 필수, 1~30자                                           |
+| `total`        | 결제 총액(원)             | `member_count` 이상, 1,000만 이하                      |
+| `member_count` | 결제자를 포함한 참여 인원 | 요청할 때의 그룹원 수                                  |
+| `per_person`   | 1인 부담액(원)            | `total ÷ member_count`에서 소수점을 버린 값. 자동 계산 |
+| `created_at`   | 확정한 시각               | 자동 기록                                              |
+
+#### `settlement_shares` — 입금 상태 (돈을 보낼 사람마다 한 줄, 결제자 제외)
+
+| 컬럼            | 나타내는 것                 | 값과 규칙                                             |
+| --------------- | --------------------------- | ----------------------------------------------------- |
+| `settlement_id` | 정산                        | `settlements.id`                                      |
+| `user_id`       | 돈을 보낼 사람              | `profiles.id`                                         |
+| `paid_at`       | 결제자가 입금을 확인한 시각 | 입금 미완료면 `null`. 모든 줄에 값이 있으면 정산 완료 |
 
 #### `camp_settings` — 캠프 설정 (전체에서 한 줄만)
 
@@ -606,6 +661,27 @@ create table appointment_agreements (
   primary key (appointment_id, user_id)
 );
 
+create table settlements (
+  id           int generated always as identity primary key,
+  room_id      uuid not null references rooms(id) on delete cascade,
+  payer_id     uuid not null references profiles(id) on delete cascade, -- 결제자이자 요청자
+  title        text not null check (char_length(title) between 1 and 30),
+  total        int  not null check (total <= 10000000),
+  member_count int  not null, -- 결제자를 포함한 참여 인원
+  per_person   int  generated always as (total / member_count) stored, -- 나누어떨어지지 않는 몇 원은 결제자가 부담한다
+  created_at   timestamptz not null default now(),
+  check (total >= member_count) -- 1인 부담액은 1원 이상
+);
+create index on settlements (room_id, id);
+
+-- 돈을 보낼 사람마다 한 줄. 결제자는 넣지 않는다.
+create table settlement_shares (
+  settlement_id int  references settlements(id) on delete cascade,
+  user_id       uuid references profiles(id) on delete cascade,
+  paid_at       timestamptz, -- 결제자가 입금을 확인한 시각. null이면 입금 미완료
+  primary key (settlement_id, user_id)
+);
+
 -- user_id 가 null 이면 시스템 메시지
 create table messages (
   id         bigint generated always as identity primary key,
@@ -626,9 +702,9 @@ create index on messages (room_id, id);
 - **진행 중인 그룹은 한 사람당 하나다.** 4명 고정과 중복 참여 방지는 매칭 함수가 지킨다.
 - **매칭 조합은 DB에서 고른다.** 다른 사람의 성별과 선호를 화면으로 보내지 않기 위해서다.
 - **해제된 방과 참여 기록은 지우지 않는다.** 지난 대화를 읽고, 직전 그룹과 똑같은 4명이 다시 매칭되는 것을 막는 데 쓴다.
-- **시스템 메시지는 `messages.user_id`가 `null`이다.** 공통 취향, 약속 제안과 확정, 모임 완료 안내에 쓴다.
-- **확정된 약속이 곧 공지다.** 같은 내용을 공지 테이블에 따로 저장하지 않는다.
-- **계정을 삭제하면** 프로필, 고른 취향, 방 참여 기록, 약속 동의, 보낸 메시지가 함께 삭제된다. 제안한 약속은 제안자만 비운 채 남는다.
+- **시스템 메시지는 `messages.user_id`가 `null`이다.** 공통 취향, 약속 제안과 확정, 정산 요청과 완료, 모임 완료 안내에 쓴다.
+- **확정된 약속과 정산이 곧 공지다.** 같은 내용을 공지 테이블에 따로 저장하지 않는다.
+- **계정을 삭제하면** 프로필, 고른 취향, 방 참여 기록, 약속 동의, 보낸 메시지가 함께 삭제된다. 제안한 약속은 제안자만 비운 채 남고, 결제자로 요청한 정산은 함께 삭제된다.
 
 ### DB 함수
 
@@ -647,40 +723,46 @@ create index on messages (room_id, id);
 | `vote_balance`                  | 밸런스 게임 투표. 이미 투표했으면 처음 고른 값을 유지                       | 내 선택과 선택지별 인원수       |
 | `propose_appointment`           | 약속 제안. 제안한 사람은 자동으로 동의                                      | 약속 id                         |
 | `agree_appointment`             | 약속 동의. 그룹원이 모두 동의하면 확정                                      | 확정되었으면 참                 |
+| `create_settlement`             | 정산 확정. 부른 사람이 결제자가 됨                                          | 정산 id                         |
+| `confirm_payment`               | 결제자가 한 사람의 입금을 확인                                              | 모두 입금해 완료되었으면 참     |
 | `is_room_member`, `shares_room` | 접근 권한 검사에 사용                                                       | 참 또는 거짓                    |
 
 매칭은 한 번에 하나씩 처리한다(advisory lock). 동시에 신청해도 한 사람이 두 그룹에 들어가지 않게 하기 위해서다.
 
-| 오류                     | 의미                                                   |
-| ------------------------ | ------------------------------------------------------ |
-| `NOT_SIGNED_IN`          | 로그인하지 않음                                        |
-| `JOIN_CODE_NOT_VERIFIED` | 가입할 때 맞는 참여 코드를 입력하지 않은 계정임        |
-| `BAD_TASTE_COUNT`        | 프로필을 저장하거나 매칭을 신청할 때 취향이 5개가 아님 |
-| `NO_SCHOOL`              | 프로필을 저장하거나 매칭을 신청할 때 학교가 없음       |
-| `NO_PROFILE`             | 프로필 없이 매칭을 신청함                              |
-| `NOT_WAITING`            | 대기 중이 아닌 사람이 밸런스 게임에 참여함             |
-| `NOT_ROOM_MEMBER`        | 그룹원이 아닌 사람이 모임을 확인하거나 약속을 제안·동의함 |
-| `ROOM_CLOSED`            | 해제된 방에서 약속을 제안하거나 동의함                    |
+| 오류                     | 의미                                                      |
+| ------------------------ | --------------------------------------------------------- |
+| `NOT_SIGNED_IN`          | 로그인하지 않음                                           |
+| `JOIN_CODE_NOT_VERIFIED` | 가입할 때 맞는 참여 코드를 입력하지 않은 계정임           |
+| `BAD_TASTE_COUNT`        | 프로필을 저장하거나 매칭을 신청할 때 취향이 5개가 아님    |
+| `NO_SCHOOL`              | 프로필을 저장하거나 매칭을 신청할 때 학교가 없음          |
+| `NO_PROFILE`             | 프로필 없이 매칭을 신청함                                 |
+| `NOT_WAITING`            | 대기 중이 아닌 사람이 밸런스 게임에 참여함                |
+| `NOT_ROOM_MEMBER`        | 그룹원이 아닌 사람이 모임을 확인하거나 약속·정산을 이용함 |
+| `ROOM_CLOSED`            | 해제된 방에서 약속·정산을 이용함                          |
 | `APPOINTMENT_EXISTS`     | 동의를 기다리거나 확정된 약속이 있는 방에서 다시 제안함   |
 | `APPOINTMENT_EXPIRED`    | 약속 시각이 지나 끝난 제안에 동의함                       |
 | `PAST_MEET_AT`           | 지난 시각으로 약속을 제안함                               |
+| `SETTLEMENT_EXISTS`      | 진행 중인 정산이 있는 방에서 새로 만듦                    |
+| `NOT_PAYER`              | 결제자가 아닌 사람이 입금을 확인함                        |
+| `NOT_IN_SETTLEMENT`      | 돈을 보낼 사람이 아닌 사람의 입금을 확인함                |
 
 ### 접근 권한 (RLS)
 
 로그인하지 않으면 모든 테이블에 접근할 수 없다.
 
-| 테이블                               | 조회                                                | 추가·수정                                                             |
-| ------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
-| `camp_settings`                      | 불가                                                | 불가 (SQL Editor에서만 관리)                                          |
-| `profiles`                           | 본인, 같은 방 사람 (이름, 나이, 분반, 학교, MBTI만) | `save_profile`, 매칭 함수로만                                         |
-| `tastes`                             | 로그인한 사람                                       | 불가                                                                  |
-| `profile_tastes`                     | 본인                                                | `save_profile`로만                                                    |
-| `rooms`, `room_members`              | 그룹원                                              | 매칭 함수, `confirm_meeting`으로만                                    |
-| `balance_questions`, `balance_votes` | 불가 (`next_balance_question`, `vote_balance`로만)  | `vote_balance`로만                                                    |
+| 테이블                                   | 조회                                                | 추가·수정                                                             |
+| ---------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| `camp_settings`                          | 불가                                                | 불가 (SQL Editor에서만 관리)                                          |
+| `profiles`                               | 본인, 같은 방 사람 (이름, 나이, 분반, 학교, MBTI만) | `save_profile`, 매칭 함수로만                                         |
+| `tastes`                                 | 로그인한 사람                                       | 불가                                                                  |
+| `profile_tastes`                         | 본인                                                | `save_profile`로만                                                    |
+| `rooms`, `room_members`                  | 그룹원                                              | 매칭 함수, `confirm_meeting`으로만                                    |
+| `balance_questions`, `balance_votes`     | 불가 (`next_balance_question`, `vote_balance`로만)  | `vote_balance`로만                                                    |
 | `appointments`, `appointment_agreements` | 그룹원                                              | `propose_appointment`, `agree_appointment`로만                        |
-| `messages`                           | 그룹원                                              | 해제되지 않은 방에 그룹원이 본인 이름으로 추가만 가능. 수정·삭제 불가 |
+| `settlements`, `settlement_shares`       | 그룹원                                              | `create_settlement`, `confirm_payment`로만                            |
+| `messages`                               | 그룹원                                              | 해제되지 않은 방에 그룹원이 본인 이름으로 추가만 가능. 수정·삭제 불가 |
 
-`messages`, `room_members`, `appointments`, `appointment_agreements`의 새 데이터는 Supabase Realtime으로 전달된다.
+`messages`, `room_members`, `appointments`, `appointment_agreements`, `settlements`, `settlement_shares`의 변경은 Supabase Realtime으로 전달된다.
 
 ### 초기 데이터
 
@@ -701,24 +783,27 @@ create index on messages (room_id, id);
 
 별도 서버 없이 Supabase가 제공하는 API를 사용한다. 참여 코드 확인을 제외한 모든 요청에 로그인이 필요하며, 권한은 DB의 RLS(행 단위 접근 제어)가 검사한다. 경로 앞에는 `https://<프로젝트>.supabase.co/rest/v1`이 붙는다.
 
-| Method | Endpoint                     | 설명                  | 요청                                    | 응답                                                | 인증    |
-| ------ | ---------------------------- | --------------------- | --------------------------------------- | --------------------------------------------------- | ------- |
-| POST   | `/rpc/check_join_code`       | 참여 코드 확인        | `p_join_code`                           | `true` 또는 `false`                                 | 불필요  |
-| POST   | `/rpc/save_profile`          | 프로필 저장·수정      | `p_profile`(프로필 JSON)                | 없음                                                | 필요    |
-| POST   | `/rpc/get_my_profile`        | 내 프로필 조회        | 없음                                    | 프로필 JSON, 없으면 `null`                          | 필요    |
-| POST   | `/rpc/my_match_status`       | 내 매칭 상태          | 없음                                    | `{state, waiting_count, room_id, last_room_id}`     | 필요    |
-| POST   | `/rpc/request_match`         | 매칭 신청             | 없음                                    | 방 id, 대기면 `null`                                | 필요    |
-| POST   | `/rpc/cancel_match`          | 매칭 신청 취소        | 없음                                    | 없음                                                | 필요    |
-| POST   | `/rpc/confirm_meeting`       | 모임 확인             | `p_room_id`                             | 그룹이 해제되었으면 `true`                          | 그룹원  |
-| POST   | `/rpc/common_tastes`         | 그룹의 공통 취향      | `p_room_id`                             | `[{id, category, name}]`                            | 그룹원  |
-| POST   | `/rpc/next_balance_question` | 다음 밸런스 게임 질문 | `p_after_id`(넘긴 질문, 생략 가능)      | `{id, question, option_a, option_b}`, 없으면 `null` | 대기 중 |
-| POST   | `/rpc/vote_balance`          | 밸런스 게임 투표      | `p_question_id, p_choice`(`A` 또는 `B`) | `{my_choice, count_a, count_b}`                     | 대기 중 |
-| POST   | `/rpc/propose_appointment`   | 약속 제안             | `p_room_id, p_meet_at, p_place, p_memo`(생략 가능) | 약속 id                                             | 그룹원  |
-| POST   | `/rpc/agree_appointment`     | 약속 동의             | `p_appointment_id`                      | 확정되었으면 `true`                                 | 그룹원  |
-| GET    | `/tastes`                    | 취향 목록             | 없음                                    | `[{id, category, name}]`                            | 필요    |
-| GET    | `/messages?room_id=eq.{id}`  | 메시지 조회           | 없음                                    | `[{id, room_id, user_id, body, created_at}]`        | 그룹원  |
-| GET    | `/appointments?room_id=eq.{id}&select=*,appointment_agreements(user_id)` | 약속과 동의한 사람 조회 | 없음                                    | `[{id, meet_at, place, memo, confirmed_at, ..., appointment_agreements}]` | 그룹원  |
-| POST   | `/messages`                  | 메시지 전송           | `room_id, body`                         | 없음                                                | 그룹원  |
+| Method | Endpoint                                                                   | 설명                    | 요청                                               | 응답                                                                               | 인증    |
+| ------ | -------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- | ------- |
+| POST   | `/rpc/check_join_code`                                                     | 참여 코드 확인          | `p_join_code`                                      | `true` 또는 `false`                                                                | 불필요  |
+| POST   | `/rpc/save_profile`                                                        | 프로필 저장·수정        | `p_profile`(프로필 JSON)                           | 없음                                                                               | 필요    |
+| POST   | `/rpc/get_my_profile`                                                      | 내 프로필 조회          | 없음                                               | 프로필 JSON, 없으면 `null`                                                         | 필요    |
+| POST   | `/rpc/my_match_status`                                                     | 내 매칭 상태            | 없음                                               | `{state, waiting_count, room_id, last_room_id}`                                    | 필요    |
+| POST   | `/rpc/request_match`                                                       | 매칭 신청               | 없음                                               | 방 id, 대기면 `null`                                                               | 필요    |
+| POST   | `/rpc/cancel_match`                                                        | 매칭 신청 취소          | 없음                                               | 없음                                                                               | 필요    |
+| POST   | `/rpc/confirm_meeting`                                                     | 모임 확인               | `p_room_id`                                        | 그룹이 해제되었으면 `true`                                                         | 그룹원  |
+| POST   | `/rpc/common_tastes`                                                       | 그룹의 공통 취향        | `p_room_id`                                        | `[{id, category, name}]`                                                           | 그룹원  |
+| POST   | `/rpc/next_balance_question`                                               | 다음 밸런스 게임 질문   | `p_after_id`(넘긴 질문, 생략 가능)                 | `{id, question, option_a, option_b}`, 없으면 `null`                                | 대기 중 |
+| POST   | `/rpc/vote_balance`                                                        | 밸런스 게임 투표        | `p_question_id, p_choice`(`A` 또는 `B`)            | `{my_choice, count_a, count_b}`                                                    | 대기 중 |
+| POST   | `/rpc/propose_appointment`                                                 | 약속 제안               | `p_room_id, p_meet_at, p_place, p_memo`(생략 가능) | 약속 id                                                                            | 그룹원  |
+| POST   | `/rpc/agree_appointment`                                                   | 약속 동의               | `p_appointment_id`                                 | 확정되었으면 `true`                                                                | 그룹원  |
+| POST   | `/rpc/create_settlement`                                                   | 정산 확정               | `p_room_id, p_title, p_total`                      | 정산 id                                                                            | 그룹원  |
+| POST   | `/rpc/confirm_payment`                                                     | 입금 확인               | `p_settlement_id, p_user_id`                       | 정산이 완료되었으면 `true`                                                         | 결제자  |
+| GET    | `/tastes`                                                                  | 취향 목록               | 없음                                               | `[{id, category, name}]`                                                           | 필요    |
+| GET    | `/messages?room_id=eq.{id}`                                                | 메시지 조회             | 없음                                               | `[{id, room_id, user_id, body, created_at}]`                                       | 그룹원  |
+| GET    | `/appointments?room_id=eq.{id}&select=*,appointment_agreements(user_id)`   | 약속과 동의한 사람 조회 | 없음                                               | `[{id, meet_at, place, memo, confirmed_at, ..., appointment_agreements}]`          | 그룹원  |
+| GET    | `/settlements?room_id=eq.{id}&select=*,settlement_shares(user_id,paid_at)` | 정산과 입금 상태 조회   | 없음                                               | `[{id, payer_id, title, total, member_count, per_person, ..., settlement_shares}]` | 그룹원  |
+| POST   | `/messages`                                                                | 메시지 전송             | `room_id, body`                                    | 없음                                                                               | 그룹원  |
 
 프로필 JSON은 저장할 때와 조회할 때 모양이 같다. MBTI를 모르면 `null`이고, `preferred_mbti`에서 상관없는 자리는 `_`다. `state`는 `idle`, `waiting`, `matched` 중 하나다.
 
@@ -736,7 +821,7 @@ create index on messages (room_id, id);
 }
 ```
 
-가입, 로그인, 로그아웃은 Supabase Auth 라이브러리로 처리한다. 새 메시지, 방 생성, 약속과 동의는 Supabase Realtime으로 받는다.
+가입, 로그인, 로그아웃은 Supabase Auth 라이브러리로 처리한다. 새 메시지, 방 생성, 약속과 동의, 정산과 입금 확인은 Supabase Realtime으로 받는다.
 
 ---
 
