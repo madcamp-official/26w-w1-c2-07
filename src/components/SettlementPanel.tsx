@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { confirmPayment, createSettlement } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import type { Room, Settlement } from "@/lib/types";
@@ -17,7 +17,10 @@ type Props = {
 };
 
 export function SettlementPanel({ room, me, settlements, loadError, refresh }: Props) {
+  const titleId = useId();
+  const titleErrorId = `${titleId}-error`;
   const [amount, setAmount] = useState("");
+  const [titleMissing, setTitleMissing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [startAfter, setStartAfter] = useState<number>();
@@ -46,8 +49,13 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = String(new FormData(event.currentTarget).get("title") ?? "").trim();
-    if (!title || !validAmount) {
-      setError("정산 제목과 결제 총액을 확인해 주세요.");
+    if (!title) {
+      setTitleMissing(true);
+      event.currentTarget.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+      return;
+    }
+    if (!validAmount) {
+      setError("결제 총액을 확인해 주세요.");
       return;
     }
     void run(async () => {
@@ -80,7 +88,28 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
       {showCreate && (
         <form method="post" onSubmit={handleSubmit} className="grid gap-3">
           <div className="grid grid-cols-2 gap-2">
-            <label className="field font-bold">정산 제목<input name="title" className="control" required maxLength={30} placeholder="예: 저녁 식사" /></label>
+            <div className="field font-bold">
+              <label htmlFor={titleId}>정산 제목 <span aria-hidden="true" className="text-red-700">*</span></label>
+              <input
+                id={titleId}
+                name="title"
+                className="control"
+                required
+                maxLength={30}
+                placeholder="예: 저녁 식사"
+                aria-invalid={titleMissing || undefined}
+                aria-describedby={titleMissing ? titleErrorId : undefined}
+                onInvalid={(event) => {
+                  event.preventDefault();
+                  setTitleMissing(true);
+                  event.currentTarget.focus();
+                }}
+                onChange={(event) => {
+                  if (event.currentTarget.value.trim()) setTitleMissing(false);
+                }}
+              />
+              {titleMissing && <p id={titleErrorId} role="alert" className="text-xs text-red-700">정산 제목을 입력해 주세요.</p>}
+            </div>
             <label className="field font-bold">
               결제 총액
               <input name="amount" className="control" type="number" inputMode="numeric" min={members} max={10_000_000} step={1} required value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -120,7 +149,7 @@ export function SettlementPanel({ room, me, settlements, loadError, refresh }: P
             })}
           </ul>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {current.done && <button type="button" className="action-outline" onClick={() => { setStartAfter(current.id); setError(""); }}>새 정산 만들기</button>}
+          {current.done && <button type="button" className="action-outline" onClick={() => { setStartAfter(current.id); setError(""); setTitleMissing(false); }}>새 정산 만들기</button>}
         </>
       )}
     </section>
