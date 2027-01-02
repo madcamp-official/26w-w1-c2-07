@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getTastes, saveProfile } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { TASTE_COUNT, type ProfileInput, type Taste } from "@/lib/types";
+import { SCHOOLS, TASTE_COUNT, type ProfileInput, type Taste } from "@/lib/types";
 
 const MBTI_TYPES = ["E", "I"].flatMap((a) =>
   ["N", "S"].flatMap((b) => ["F", "T"].flatMap((c) => ["J", "P"].map((d) => a + b + c + d))),
@@ -49,6 +49,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
         name: text("name"),
         age: Number(text("age")),
         class_no: Number(text("class_no")),
+        school: text("school"),
         mbti: text("mbti") || null,
         gender: text("gender") as ProfileInput["gender"],
         gender_preference: text("gender_preference") as ProfileInput["gender_preference"],
@@ -106,6 +107,18 @@ export function ProfileForm({ profile, onSaved }: Props) {
           </select>
         </label>
       </div>
+
+      <label className="field">
+        학교
+        <select name="school" className="input" defaultValue={profile?.school ?? ""} required>
+          <option value="" disabled>
+            선택
+          </option>
+          {SCHOOLS.map((school) => (
+            <option key={school}>{school}</option>
+          ))}
+        </select>
+      </label>
 
       <label className="field">
         MBTI
@@ -182,7 +195,7 @@ export function ProfileForm({ profile, onSaved }: Props) {
           </fieldset>
         ))}
 
-      <p className="text-sm text-gray-600">이름, 나이, 분반, MBTI는 매칭된 그룹원에게 보여요.</p>
+      <p className="text-sm text-gray-600">이름, 나이, 분반, 학교, MBTI는 매칭된 그룹원에게 보여요.</p>
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}

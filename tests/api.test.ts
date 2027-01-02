@@ -18,6 +18,7 @@ test("DB 함수의 오류를 Error로 던져 화면이 원인을 알 수 있게 
     name: "홍길동",
     age: 20,
     class_no: 1,
+    school: "KAIST",
     mbti: null,
     gender: "male",
     gender_preference: "any",

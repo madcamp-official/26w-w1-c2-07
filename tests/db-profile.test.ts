@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { SCHOOLS } from "@/lib/types";
 import { as, db, getProfile, openRoom, save, saveJson, setSignupCode, setupDatabase, TASTES, uid } from "./db-helpers";
 
 setupDatabase();
@@ -50,6 +51,7 @@ describe("프로필 JSON", () => {
     name: "새참가자",
     age: 23,
     class_no: 3,
+    school: "UNIST",
     mbti: "INTP",
     gender: "female",
     gender_preference: "same",
@@ -69,6 +71,16 @@ describe("프로필 JSON", () => {
   test("MBTI를 몰라도 저장할 수 있다", async () => {
     await saveJson(9, { ...profile, mbti: null });
     expect(await getProfile(9)).toMatchObject({ mbti: null });
+  });
+
+  test("화면의 학교 목록은 모두 저장할 수 있고, 목록에 없거나 비어 있으면 거부한다", async () => {
+    expect(SCHOOLS).toHaveLength(15);
+    for (const school of SCHOOLS) {
+      await save(1, { school });
+      expect(await getProfile(1)).toMatchObject({ school });
+    }
+    await expect(save(1, { school: "없는대" })).rejects.toThrow(/check constraint/);
+    for (const school of [null, undefined]) await expect(save(1, { school })).rejects.toThrow("NO_SCHOOL");
   });
 
   test("필수 항목이 빠지거나 범위를 벗어나면 거부하고 기존 프로필을 유지한다", async () => {
@@ -121,10 +133,10 @@ describe("권한", () => {
     await expect(send(1, room, "가".repeat(501))).rejects.toThrow(/check constraint/);
   });
 
-  test("이름, 나이, 분반, MBTI는 같은 방 사람에게만 보인다", async () => {
+  test("이름, 나이, 분반, 학교, MBTI는 같은 방 사람에게만 보인다", async () => {
     await openRoom();
-    expect(await as(1, "select id, name, age, class_no, mbti from profiles")).toHaveLength(4);
-    expect(await as(8, "select id from profiles")).toHaveLength(1);
+    expect(await as(1, "select id, name, age, class_no, school, mbti from profiles")).toHaveLength(4);
+    expect(await as(8, "select id, school from profiles")).toHaveLength(1);
   });
 
   test("성별, 선호, 대기 여부는 다른 사람이 조회할 수 없다", async () => {
@@ -132,7 +144,7 @@ describe("권한", () => {
     for (const column of ["gender", "gender_preference", "preferred_mbti", "requested_at"]) {
       await expect(as(1, `select ${column} from profiles`)).rejects.toThrow(/permission denied/);
     }
-    await expect(as(1, "select match_score($1, $2)", [uid(1), uid(2)])).rejects.toThrow(/permission denied/);
+    await expect(as(1, "select mbti_fit('____', null)")).rejects.toThrow(/permission denied/);
     await expect(as(1, "select try_match($1)", [uid(5)])).rejects.toThrow(/permission denied/);
   });
 

@@ -33,8 +33,8 @@ export function AuthGate({ allowNoProfile = false, children }: Props) {
         }
         const profile = await getMyProfile();
         if (!active) return;
-        // 성별을 받기 전에 만들었거나, 취향 목록이 바뀌어 취향이 5개가 아닌 프로필도 다시 작성하게 한다.
-        const complete = profile?.gender && profile.taste_ids.length === TASTE_COUNT;
+        // 성별이나 학교를 받기 전에 만들었거나, 취향 목록이 바뀌어 취향이 5개가 아닌 프로필도 다시 작성하게 한다.
+        const complete = profile?.gender && profile.school && profile.taste_ids.length === TASTE_COUNT;
         if (!complete && !allowNoProfile) router.replace("/profile");
         else setState({ status: "ready", profile });
       } catch (error) {

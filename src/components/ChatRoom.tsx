@@ -130,7 +130,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
             {room.members.map((member) => (
               <li key={member.id}>
                 {member.name}
-                {member.id === myId && " (나)"} · {member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 모름"}
+                {member.id === myId && " (나)"} · {member.age}세 · {member.class_no}분반 · {member.school ?? "학교 미입력"} · {member.mbti ?? "MBTI 모름"}
               </li>
             ))}
           </ul>

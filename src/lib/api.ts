@@ -117,7 +117,7 @@ export async function getRoom(roomId: string): Promise<Room | null> {
   const [{ data, error }, tastes] = await Promise.all([
     supabase
       .from("rooms")
-      .select("id, closed_at, room_members(met_at, profiles(id, name, age, class_no, mbti))")
+      .select("id, closed_at, room_members(met_at, profiles(id, name, age, class_no, school, mbti))")
       .eq("id", roomId)
       .limit(1),
     supabase.rpc("common_tastes", { p_room_id: roomId }),

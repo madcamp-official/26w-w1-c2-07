@@ -2,6 +2,7 @@ const MESSAGES: Record<string, string> = {
   BAD_JOIN_CODE: "참여 코드가 맞지 않아요.",
   JOIN_CODE_NOT_VERIFIED: "참여 코드가 확인되지 않은 계정이에요. 운영자에게 문의해주세요.",
   BAD_TASTE_COUNT: "취향 5개를 골라주세요.",
+  NO_SCHOOL: "프로필에서 학교를 선택해주세요.",
   NO_PROFILE: "프로필을 먼저 작성해주세요.",
   BAD_LOGIN_ID: "아이디는 영문 소문자와 숫자 4~20자로 입력해주세요.",
   "Invalid login credentials": "아이디 또는 비밀번호가 맞지 않아요.",

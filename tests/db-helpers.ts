@@ -50,6 +50,7 @@ export const save = (n: number, over: Record<string, unknown> = {}) =>
       name: `참가자${n}`,
       age: 20,
       class_no: 1,
+      school: "KAIST",
       mbti: null,
       gender: "male",
       gender_preference: "any",
@@ -71,12 +72,6 @@ export const status = async (n: number) =>
   (await as<{ s: Status }>(n, "select my_match_status() as s"))[0].s;
 export const confirm = async (n: number, room: string) =>
   (await as<{ closed: boolean }>(n, "select confirm_meeting($1) as closed", [room]))[0].closed;
-export const score = async (a: number, b: number) => {
-  const { rows } = await db.query<{ s: string | null }>("select match_score($1, $2) as s", [uid(a), uid(b)]);
-  return rows[0].s === null ? null : Number(rows[0].s);
-};
-export const roomScore = async () =>
-  Number((await db.query<{ score: string }>("select score from rooms")).rows[0].score);
 
 // 이 함수를 부른 테스트 파일마다 DB를 하나씩 띄운다.
 export function setupDatabase() {
@@ -92,6 +87,7 @@ export function setupDatabase() {
     await db.exec(readSql("migrations/0007_join_code_at_signup.sql"));
     await db.exec(readSql("migrations/0008_trim_tastes.sql"));
     await db.exec(readSql("migrations/0009_require_five_tastes.sql"));
+    await db.exec(readSql("migrations/0010_common_taste_matching.sql"));
     await db.exec(readSql("seed.sql"));
     await db.exec("insert into camp_settings (join_code) values ('test-code')");
   }, 60_000);

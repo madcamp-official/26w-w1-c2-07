@@ -100,3 +100,26 @@ test("0008은 뺀 취향만 지우고 나머지 선택은 남긴다", async () =
   expect(rows).toEqual([{ name: "분식" }, { name: "한식" }]);
   await old.close();
 }, 30_000);
+
+test("0010을 적용해도 기존 프로필과 대기 상태는 남고 학교만 비어 있다", async () => {
+  const old = new PGlite();
+  await old.exec(SUPABASE_STUB);
+  for (const file of ["0001_init", "0002_profile_json", "0003_check_join_code", "0004_age_in_profiles", "0005_score_matching", "0006_three_classes", "0007_join_code_at_signup", "0008_trim_tastes", "0009_require_five_tastes"]) {
+    await old.exec(readSql(`migrations/${file}.sql`));
+  }
+  await old.exec(readSql("seed.sql"));
+  await old.exec(`
+    insert into auth.users (id) values ('${uid(1)}');
+    insert into profiles (id, name, age, class_no, gender, gender_preference, requested_at)
+      values ('${uid(1)}', '기존', 20, 1, 'male', 'any', now());
+    insert into profile_tastes (user_id, taste_id) select '${uid(1)}', id from tastes where id <= 5;
+    select set_config('request.jwt.claim.sub', '${uid(1)}', false);
+  `);
+  await old.exec(readSql("migrations/0010_common_taste_matching.sql"));
+  const { rows } = await old.query("select get_my_profile() as p, my_match_status() as s");
+  expect(rows[0]).toMatchObject({
+    p: { name: "기존", school: null, taste_ids: [1, 2, 3, 4, 5] },
+    s: { state: "waiting", waiting_count: 1 },
+  });
+  await old.close();
+}, 30_000);
