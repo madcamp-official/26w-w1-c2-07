@@ -147,7 +147,7 @@ export async function getRoom(roomId: string): Promise<Room | null> {
   const [{ data, error }, tastes] = await Promise.all([
     supabase
       .from("rooms")
-      .select("id, room_members(met_at, profiles(id, name, age, class_no, school, mbti))")
+      .select("id, room_members(profiles(id, name, age, class_no, school, mbti))")
       .eq("id", roomId)
       .limit(1),
     supabase.rpc("common_tastes", { p_room_id: roomId }),
@@ -160,13 +160,13 @@ export async function getRoom(roomId: string): Promise<Room | null> {
   return {
     id: row.id,
     commonTastes: (tastes.data as Taste[]).map((taste) => taste.name),
-    members: row.room_members.map((m) => ({ ...m.profiles, met: m.met_at !== null })),
+    members: row.room_members.map((member) => member.profiles),
   };
 }
 
 type RoomRow = {
   id: string;
-  room_members: { met_at: string | null; profiles: Omit<Member, "met"> }[];
+  room_members: { profiles: Member }[];
 };
 
 // afterId가 없으면 최근 메시지, 있으면 그 이후의 메시지를 오래된 순서로 돌려준다.

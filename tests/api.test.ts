@@ -102,13 +102,13 @@ test("채팅방의 공통 취향과 그룹원을 불러온다", async () => {
     Response.json(
       String(url).includes("common_tastes")
         ? [{ id: 2, category: "sports", name: "러닝" }]
-        : [{ id: "r1", room_members: [{ met_at: "2027-01-01", profiles: member }] }],
+        : [{ id: "r1", room_members: [{ profiles: member }] }],
     ),
   );
   expect(await getRoom("r1")).toEqual({
     id: "r1",
     commonTastes: ["러닝"],
-    members: [{ ...member, met: true }],
+    members: [member],
   });
 });
 

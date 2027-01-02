@@ -197,24 +197,33 @@ describe("매칭", () => {
 });
 
 describe("모임 확인", () => {
-  test("2명째 확인에 그룹이 해제되고, 아무도 그 방을 볼 수 없다", async () => {
+  test("확인한 사람만 나가고, 남은 사람은 같은 방에서 계속 대화한다", async () => {
     const room = await openRoom();
-    expect(await confirm(1, room)).toBe(false);
-    expect(await confirm(1, room)).toBe(false); // 같은 사람은 한 번만 센다
-    expect((await status(1)).state).toBe("matched");
+    await db.query("update room_members set met_at = now() where room_id = $1 and user_id = $2", [room, uid(2)]);
+    await as(1, "insert into messages (room_id, body) values ($1, '안녕하세요')", [room]);
+    expect(await confirm(1, room)).toBe(true);
+    expect(await confirm(1, room)).toBe(true); // 재시도해도 알림은 한 번만 보낸다.
+    expect(await status(1)).toEqual({ state: "idle", waiting_count: 0, room_id: null });
+    expect(await status(2)).toMatchObject({ state: "matched", room_id: room });
     expect(await confirm(2, room)).toBe(true);
-    expect(await status(3)).toEqual({ state: "idle", waiting_count: 0, room_id: null });
-    for (const n of [1, 3]) {
-      for (const table of ["rooms", "room_members", "messages"]) {
-        expect(await as(n, `select * from ${table}`)).toEqual([]);
-      }
-      expect(await as(n, "select id from profiles")).toEqual([{ id: uid(n) }]); // 예전 그룹원은 보이지 않는다
-      expect(await as(n, "select * from common_tastes($1)", [room])).toEqual([]);
+    for (const table of ["rooms", "room_members", "messages"]) {
+      expect(await as(1, `select * from ${table}`)).toEqual([]);
     }
-    expect(await confirm(3, room)).toBe(true); // 해제된 줄 모르고 늦게 누른 사람
-    await expect(as(3, "insert into messages (room_id, body) values ($1, '또 만나요')", [room])).rejects.toThrow(
+    expect(await as(1, "select id from profiles")).toEqual([{ id: uid(1) }]);
+    expect(await as(1, "select * from common_tastes($1)", [room])).toEqual([]);
+    await expect(as(1, "insert into messages (room_id, body) values ($1, '또 만나요')", [room])).rejects.toThrow(
       /row-level security/,
     );
+    expect(await status(3)).toMatchObject({ state: "matched", room_id: room });
+    expect(await as(3, "select user_id from room_members order by user_id")).toEqual([{ user_id: uid(3) }, { user_id: uid(4) }]);
+    expect(await as(3, "select body from messages order by id")).toEqual([
+      { body: expect.stringMatching(/^공통 취향:/) },
+      { body: "안녕하세요" },
+      { body: "참가자1님이 만남을 완료하고 그룹에서 나갔어요." },
+      { body: "참가자2님이 만남을 완료하고 그룹에서 나갔어요." },
+    ]);
+    await as(3, "insert into messages (room_id, body) values ($1, '계속 대화해요')", [room]);
+    expect(await as(4, "select body from messages order by id desc limit 1")).toEqual([{ body: "계속 대화해요" }]);
   });
 
   test("해제된 방의 데이터는 지우지 않는다", async () => {
@@ -224,23 +233,23 @@ describe("모임 확인", () => {
     const count = async (table: string) =>
       (await db.query(`select 1 from ${table} where room_id = $1`, [room])).rows.length;
     expect(await count("room_members")).toBe(4);
-    expect(await count("messages")).toBe(3); // 공통 취향 안내, 대화, 첫 번째 확인
+    expect(await count("messages")).toBe(4); // 공통 취향, 대화, 두 사람의 퇴장 안내
   });
 
   test("해제된 뒤 새 그룹에 들어가면 새 방만 보인다", async () => {
     const old = await openRoom();
-    for (const n of [1, 2]) await confirm(n, old);
-    const next = await requestAll(1, 2, 3, 5);
+    await confirm(1, old);
+    const next = await requestAll(1, 5, 6, 7);
     expect(next).toBeTruthy();
     expect(await as(1, "select id from rooms")).toEqual([{ id: next }]);
     const people = await as<{ id: string }>(1, "select id from profiles order by id");
-    expect(people.map((p) => p.id)).toEqual([1, 2, 3, 5].map(uid)); // 4번은 이제 그룹원이 아니다
+    expect(people.map((p) => p.id)).toEqual([1, 5, 6, 7].map(uid));
+    expect(await status(2)).toMatchObject({ state: "matched", room_id: old });
   });
 
   test("방금 만난 4명은 그대로 다시 매칭하지 않지만, 한 명이라도 바뀌면 매칭한다", async () => {
     const room = await openRoom();
-    await confirm(1, room);
-    await confirm(2, room);
+    for (const n of [1, 2, 3, 4]) await confirm(n, room);
     expect(await requestAll(1, 2, 3, 4)).toBeNull();
     const next = await request(5);
     expect(next).toBeTruthy();
