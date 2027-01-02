@@ -1,7 +1,17 @@
 import { toLoginEmail } from "./login-id";
 import { clearNotice } from "./match-notice";
 import { supabase } from "./supabase";
-import type { MatchStatus, Member, Message, ProfileInput, Room, Settlement, Taste } from "./types";
+import type {
+  Appointment,
+  AppointmentInput,
+  MatchStatus,
+  Member,
+  Message,
+  ProfileInput,
+  Room,
+  Settlement,
+  Taste,
+} from "./types";
 
 // 이 파일의 함수는 실패하면 Error를 던진다.
 // Supabase가 돌려주는 DB 오류는 Error가 아닌 일반 객체라서 감싸서 던진다.
@@ -174,6 +184,66 @@ export function onMessage(
     )
     .subscribe((status) => {
       if (status === "SUBSCRIBED") onReady();
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+// 방의 약속. 제안한 적이 없으면 null
+export async function getAppointment(roomId: string): Promise<Appointment | null> {
+  const { data, error } = await supabase
+    .from("appointments")
+    .select("id, proposer_id, meet_at, place, memo, confirmed_at, appointment_agreements(user_id)")
+    .eq("room_id", roomId)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = (data as AppointmentRow[])[0];
+  if (!row) return null;
+  const { confirmed_at, appointment_agreements, ...appointment } = row;
+  const waiting = new Date(appointment.meet_at).getTime() > Date.now();
+  return {
+    ...appointment,
+    state: confirmed_at !== null ? "confirmed" : waiting ? "pending" : "expired",
+    agreed: appointment_agreements.map((agreement) => agreement.user_id),
+  };
+}
+
+type AppointmentRow = Omit<Appointment, "state" | "agreed"> & {
+  confirmed_at: string | null;
+  appointment_agreements: { user_id: string }[];
+};
+
+// 제안한 사람은 바로 동의한 것으로 처리된다. 시각은 기기 설정과 관계없이 한국 시각으로 본다.
+export async function proposeAppointment(roomId: string, input: AppointmentInput): Promise<void> {
+  const { error } = await supabase.rpc("propose_appointment", {
+    p_room_id: roomId,
+    p_meet_at: `${input.date}T${input.time}:00+09:00`,
+    p_place: input.place,
+    p_memo: input.memo,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// 마지막 사람이 동의하면 확정된다. 결과는 getAppointment로 확인한다.
+export async function agreeAppointment(appointmentId: number): Promise<void> {
+  const { error } = await supabase.rpc("agree_appointment", { p_appointment_id: appointmentId });
+  if (error) throw new Error(error.message);
+}
+
+// 약속이 제안되거나 확정되거나 누가 동의하면 알려준다. 시각이 지나 끝나는 것은 알려주지 않는다.
+// 동의에는 방 번호가 없어 내가 속한 다른 방의 소식에도 호출될 수 있다.
+// 연결되기 전에 놓친 소식이 있을 수 있어 연결된 직후에도 한 번 호출한다.
+// 반환값을 호출하면 구독이 해제된다.
+export function onAppointmentChange(roomId: string, callback: () => void): () => void {
+  const appointments = { schema: "public", table: "appointments", filter: `room_id=eq.${roomId}` };
+  const channel = supabase
+    .channel(`appointment-${++channelCount}`)
+    .on("postgres_changes", { event: "INSERT", ...appointments }, callback)
+    .on("postgres_changes", { event: "UPDATE", ...appointments }, callback)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "appointment_agreements" }, callback)
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") callback();
     });
   return () => {
     supabase.removeChannel(channel);
