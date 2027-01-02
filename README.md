@@ -97,6 +97,7 @@
 | F5 | 그룹 채팅 | 실시간 메시지, 공통 취향 안내, 그룹원 정보 | 필수 |
 | F6 | 장소 추천 | 팀이 직접 등록한 주변 장소를 공통 취향에 맞춰 채팅방에 표시 | 선택 |
 | F7 | 모임 확인 | 만난 뒤 확인하면 그룹을 해제하고 다시 신청 가능 | 필수 |
+| F8 | 밸런스 게임 | 매칭을 기다리는 동안 A/B 질문에 투표하고, 지금까지 투표한 모든 사람의 결과를 봄 (DB만 작성, 화면 추가 예정) | 선택 |
 
 ### F1. 로그인
 
@@ -250,6 +251,8 @@ erDiagram
   profiles ||--o{ room_members : ""
   rooms ||--o{ messages : "대화"
   profiles |o--o{ messages : "보낸 사람"
+  balance_questions ||--o{ balance_votes : "투표"
+  profiles ||--o{ balance_votes : ""
 
   auth_users {
     uuid id PK
@@ -292,6 +295,18 @@ erDiagram
     uuid room_id FK
     uuid user_id FK
     text body
+    timestamptz created_at
+  }
+  balance_questions {
+    int id PK
+    text question UK
+    text option_a
+    text option_b
+  }
+  balance_votes {
+    int question_id PK, FK
+    uuid user_id PK, FK
+    text choice
     timestamptz created_at
   }
   camp_settings {
@@ -374,6 +389,23 @@ erDiagram
 | `body` | 메시지 내용 | 앞뒤 공백을 빼고 1~500자 |
 | `created_at` | 보낸 시각. 메시지 옆에 표시 | 자동 기록 |
 
+#### `balance_questions` — 밸런스 게임 질문 (질문마다 한 줄)
+
+| 컬럼 | 나타내는 것 | 값과 규칙 |
+|---|---|---|
+| `id` | 질문 번호. 이 순서대로 보여줌 | 자동 증가 |
+| `question` | 질문 | 필수, 중복 불가 |
+| `option_a`, `option_b` | 두 선택지 | 필수 |
+
+#### `balance_votes` — 밸런스 게임 투표 (한 사람이 투표한 질문마다 한 줄)
+
+| 컬럼 | 나타내는 것 | 값과 규칙 |
+|---|---|---|
+| `question_id` | 투표한 질문 | `balance_questions.id` |
+| `user_id` | 투표한 사람 | `profiles.id`. 질문마다 한 표 |
+| `choice` | 고른 선택지 | `A` 또는 `B` |
+| `created_at` | 투표한 시각 | 자동 기록 |
+
 #### `camp_settings` — 캠프 설정 (전체에서 한 줄만)
 
 | 컬럼 | 나타내는 것 | 값과 규칙 |
@@ -440,6 +472,22 @@ create table room_members (
   primary key (room_id, user_id)
 );
 
+create table balance_questions (
+  id       int generated always as identity primary key,
+  question text not null unique,
+  option_a text not null,
+  option_b text not null
+);
+
+-- 한 사람이 질문마다 한 표. 매칭되어 대기가 끝나도 표는 남는다.
+create table balance_votes (
+  question_id int  references balance_questions(id) on delete cascade,
+  user_id     uuid references profiles(id) on delete cascade,
+  choice      text not null check (choice in ('A', 'B')),
+  created_at  timestamptz not null default now(),
+  primary key (question_id, user_id)
+);
+
 -- user_id 가 null 이면 시스템 메시지
 create table messages (
   id         bigint generated always as identity primary key,
@@ -476,6 +524,8 @@ create index on messages (room_id, id);
 | `confirm_meeting` | 모임 확인. 2명째에 그룹 해제 | 해제되었으면 참 |
 | `common_tastes` | 그룹원 2명 이상이 고른 취향 조회 | 취향 목록 |
 | `try_match` | 조건에 맞는 4명을 골라 방 생성. 화면에서는 호출 불가 | 방 id, 없으면 `null` |
+| `next_balance_question` | 대기 중에 아직 투표하지 않은 다음 밸런스 게임 질문 조회 | 질문 JSON, 모두 답했으면 `null` |
+| `vote_balance` | 밸런스 게임 투표. 이미 투표했으면 처음 고른 값을 유지 | 내 선택과 선택지별 인원수 |
 | `is_room_member`, `shares_room` | 접근 권한 검사에 사용 | 참 또는 거짓 |
 
 매칭은 한 번에 하나씩 처리한다(advisory lock). 동시에 신청해도 한 사람이 두 그룹에 들어가지 않게 하기 위해서다.
@@ -487,6 +537,7 @@ create index on messages (room_id, id);
 | `BAD_TASTE_COUNT` | 프로필을 저장하거나 매칭을 신청할 때 취향이 5개가 아님 |
 | `NO_SCHOOL` | 프로필을 저장하거나 매칭을 신청할 때 학교가 없음 |
 | `NO_PROFILE` | 프로필 없이 매칭을 신청함 |
+| `NOT_WAITING` | 대기 중이 아닌 사람이 밸런스 게임에 참여함 |
 | `NOT_ROOM_MEMBER` | 그룹원이 아닌 사람이 모임을 확인함 |
 
 ### 접근 권한 (RLS)
@@ -500,6 +551,7 @@ create index on messages (room_id, id);
 | `tastes` | 로그인한 사람 | 불가 |
 | `profile_tastes` | 본인 | `save_profile`로만 |
 | `rooms`, `room_members` | 그룹원 | 매칭 함수, `confirm_meeting`으로만 |
+| `balance_questions`, `balance_votes` | 불가 (`next_balance_question`, `vote_balance`로만) | `vote_balance`로만 |
 | `messages` | 그룹원 | 해제되지 않은 방에 그룹원이 본인 이름으로 추가만 가능. 수정·삭제 불가 |
 
 `messages`와 `room_members`의 새 데이터는 Supabase Realtime으로 전달된다.
@@ -533,6 +585,8 @@ create index on messages (room_id, id);
 | POST | `/rpc/cancel_match` | 매칭 신청 취소 | 없음 | 없음 | 필요 |
 | POST | `/rpc/confirm_meeting` | 모임 확인 | `p_room_id` | 그룹이 해제되었으면 `true` | 그룹원 |
 | POST | `/rpc/common_tastes` | 그룹의 공통 취향 | `p_room_id` | `[{id, category, name}]` | 그룹원 |
+| POST | `/rpc/next_balance_question` | 다음 밸런스 게임 질문 | `p_after_id`(넘긴 질문, 생략 가능) | `{id, question, option_a, option_b}`, 없으면 `null` | 대기 중 |
+| POST | `/rpc/vote_balance` | 밸런스 게임 투표 | `p_question_id, p_choice`(`A` 또는 `B`) | `{my_choice, count_a, count_b}` | 대기 중 |
 | GET | `/tastes` | 취향 목록 | 없음 | `[{id, category, name}]` | 필요 |
 | GET | `/messages?room_id=eq.{id}` | 메시지 조회 | 없음 | `[{id, room_id, user_id, body, created_at}]` | 그룹원 |
 | POST | `/messages` | 메시지 전송 | `room_id, body` | 없음 | 그룹원 |
