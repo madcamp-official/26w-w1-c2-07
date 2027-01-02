@@ -145,3 +145,34 @@ test("정산 요청과 입금 확인은 각각의 DB 함수를 부른다", async
     { path: "/rest/v1/rpc/confirm_payment", body: { p_settlement_id: 3, p_user_id: "u2" } },
   ]);
 });
+
+test("약속이 없으면 null을, 있으면 동의한 사람과 진행 상태를 돌려준다", async () => {
+  const { getAppointment } = await import("@/lib/api");
+  const row = { id: 1, proposer_id: "u1", meet_at: "2099-01-01T09:30:00+00:00", place: "오리연못 앞", memo: null };
+  const agreements = { appointment_agreements: [{ user_id: "u1" }, { user_id: "u2" }] };
+  const load = (over: object) => {
+    stubRpc([{ ...row, confirmed_at: null, ...agreements, ...over }]);
+    return getAppointment("r1");
+  };
+  expect(await load({})).toEqual({ ...row, state: "pending", agreed: ["u1", "u2"] });
+  const past = "2020-01-01T09:30:00+00:00";
+  expect((await load({ meet_at: past }))?.state).toBe("expired");
+  expect((await load({ meet_at: past, confirmed_at: past }))?.state).toBe("confirmed"); // 확정된 약속은 끝나지 않는다
+
+  stubRpc([]);
+  expect(await getAppointment("r1")).toBeNull();
+});
+
+test("약속 제안은 한국 시각으로 보내고, 동의는 약속 번호만 보낸다", async () => {
+  const { agreeAppointment, proposeAppointment } = await import("@/lib/api");
+  const calls = stubRpc(null);
+  await proposeAppointment("r1", { date: "2099-01-01", time: "18:30", place: "오리연못 앞", memo: "" });
+  await agreeAppointment(3);
+  expect(calls).toEqual([
+    {
+      path: "/rest/v1/rpc/propose_appointment",
+      body: { p_room_id: "r1", p_meet_at: "2099-01-01T18:30:00+09:00", p_place: "오리연못 앞", p_memo: "" },
+    },
+    { path: "/rest/v1/rpc/agree_appointment", body: { p_appointment_id: 3 } },
+  ]);
+});

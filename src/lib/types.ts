@@ -61,3 +61,18 @@ export type Settlement = {
   done: boolean; // 모두 입금했는지
   shares: { user_id: string; paid: boolean }[]; // 결제자를 뺀 사람들. 이름은 Room.members에서 찾는다.
 };
+
+// 방마다 하나뿐인 약속
+export type Appointment = {
+  id: number;
+  proposer_id: string | null; // 제안자가 계정을 삭제하면 null
+  meet_at: string;
+  place: string;
+  memo: string | null;
+  // 동의를 기다리는 중, 확정, 확정되지 않은 채 시각이 지나 끝남. 끝났으면 새로 제안할 수 있다.
+  state: "pending" | "confirmed" | "expired";
+  agreed: string[]; // 동의한 사람들의 id. 이름은 Room.members에서 찾는다.
+};
+
+// date와 time은 <input type="date">와 <input type="time">의 값 그대로다. 예: "2027-01-05", "18:30"
+export type AppointmentInput = { date: string; time: string; place: string; memo: string };
