@@ -125,12 +125,12 @@ export async function getCommonTastes(roomId: string): Promise<string[]> {
   return (data as Taste[]).map((taste) => taste.name);
 }
 
-// 그룹원이 아니거나 없는 방이면 null
+// 그룹원이 아니거나 없거나 해제된 방이면 null
 export async function getRoom(roomId: string): Promise<Room | null> {
   const [{ data, error }, tastes] = await Promise.all([
     supabase
       .from("rooms")
-      .select("id, closed_at, room_members(met_at, profiles(id, name, age, class_no, school, mbti))")
+      .select("id, room_members(met_at, profiles(id, name, age, class_no, school, mbti))")
       .eq("id", roomId)
       .limit(1),
     supabase.rpc("common_tastes", { p_room_id: roomId }),
@@ -142,7 +142,6 @@ export async function getRoom(roomId: string): Promise<Room | null> {
   if (!row) return null;
   return {
     id: row.id,
-    closed: row.closed_at !== null,
     commonTastes: (tastes.data as Taste[]).map((taste) => taste.name),
     members: row.room_members.map((m) => ({ ...m.profiles, met: m.met_at !== null })),
   };
@@ -150,7 +149,6 @@ export async function getRoom(roomId: string): Promise<Room | null> {
 
 type RoomRow = {
   id: string;
-  closed_at: string | null;
   room_members: { met_at: string | null; profiles: Omit<Member, "met"> }[];
 };
 

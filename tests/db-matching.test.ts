@@ -182,17 +182,44 @@ describe("매칭", () => {
 });
 
 describe("모임 확인", () => {
-  test("2명째 확인에 그룹이 해제되고 대화는 읽기만 할 수 있다", async () => {
+  test("2명째 확인에 그룹이 해제되고, 아무도 그 방을 볼 수 없다", async () => {
     const room = await openRoom();
     expect(await confirm(1, room)).toBe(false);
     expect(await confirm(1, room)).toBe(false); // 같은 사람은 한 번만 센다
     expect((await status(1)).state).toBe("matched");
     expect(await confirm(2, room)).toBe(true);
-    expect(await status(3)).toMatchObject({ state: "idle", room_id: null, last_room_id: room });
-    expect(await as(3, "select * from messages")).toHaveLength(3);
+    expect(await status(3)).toEqual({ state: "idle", waiting_count: 0, room_id: null });
+    for (const n of [1, 3]) {
+      for (const table of ["rooms", "room_members", "messages"]) {
+        expect(await as(n, `select * from ${table}`)).toEqual([]);
+      }
+      expect(await as(n, "select id from profiles")).toEqual([{ id: uid(n) }]); // 예전 그룹원은 보이지 않는다
+      expect(await as(n, "select * from common_tastes($1)", [room])).toEqual([]);
+    }
+    expect(await confirm(3, room)).toBe(true); // 해제된 줄 모르고 늦게 누른 사람
     await expect(as(3, "insert into messages (room_id, body) values ($1, '또 만나요')", [room])).rejects.toThrow(
       /row-level security/,
     );
+  });
+
+  test("해제된 방의 데이터는 지우지 않는다", async () => {
+    const room = await openRoom();
+    await as(1, "insert into messages (room_id, body) values ($1, '안녕하세요')", [room]);
+    for (const n of [1, 2]) await confirm(n, room);
+    const count = async (table: string) =>
+      (await db.query(`select 1 from ${table} where room_id = $1`, [room])).rows.length;
+    expect(await count("room_members")).toBe(4);
+    expect(await count("messages")).toBe(3); // 공통 취향 안내, 대화, 첫 번째 확인
+  });
+
+  test("해제된 뒤 새 그룹에 들어가면 새 방만 보인다", async () => {
+    const old = await openRoom();
+    for (const n of [1, 2]) await confirm(n, old);
+    const next = await requestAll(1, 2, 3, 5);
+    expect(next).toBeTruthy();
+    expect(await as(1, "select id from rooms")).toEqual([{ id: next }]);
+    const people = await as<{ id: string }>(1, "select id from profiles order by id");
+    expect(people.map((p) => p.id)).toEqual([1, 2, 3, 5].map(uid)); // 4번은 이제 그룹원이 아니다
   });
 
   test("방금 만난 4명은 그대로 다시 매칭하지 않지만, 한 명이라도 바뀌면 매칭한다", async () => {

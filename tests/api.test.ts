@@ -67,7 +67,7 @@ test("매칭 신청, 취소, 모임 확인은 각각의 DB 함수를 부른다",
 
 test("내 매칭 상태를 불러온다", async () => {
   const { getMatchStatus } = await import("@/lib/api");
-  const status = { state: "waiting", waiting_count: 2, room_id: null, last_room_id: null };
+  const status = { state: "waiting", waiting_count: 2, room_id: null };
   const calls = stubRpc(status);
   expect(await getMatchStatus()).toEqual(status);
   expect(calls[0].path).toBe("/rest/v1/rpc/my_match_status");
@@ -80,12 +80,11 @@ test("채팅방의 공통 취향과 그룹원을 불러온다", async () => {
     Response.json(
       String(url).includes("common_tastes")
         ? [{ id: 2, category: "sports", name: "러닝" }]
-        : [{ id: "r1", closed_at: null, room_members: [{ met_at: "2027-01-01", profiles: member }] }],
+        : [{ id: "r1", room_members: [{ met_at: "2027-01-01", profiles: member }] }],
     ),
   );
   expect(await getRoom("r1")).toEqual({
     id: "r1",
-    closed: false,
     commonTastes: ["러닝"],
     members: [{ ...member, met: true }],
   });

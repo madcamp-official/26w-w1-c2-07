@@ -143,14 +143,14 @@ describe("약속 잡기", () => {
     }
   });
 
-  test("해제된 방에서는 제안하거나 동의할 수 없고, 약속은 계속 볼 수 있다", async () => {
+  test("해제된 방에서는 제안하거나 동의할 수 없고, 약속도 볼 수 없다", async () => {
     const room = await openRoom();
     const id = await propose(1, room);
     await confirm(1, room);
     await confirm(2, room);
-    await expect(agree(3, id)).rejects.toThrow("ROOM_CLOSED");
-    await expect(propose(3, room)).rejects.toThrow("ROOM_CLOSED");
-    expect(await appointments(3)).toHaveLength(1);
+    await expect(agree(3, id)).rejects.toThrow("NOT_ROOM_MEMBER");
+    await expect(propose(3, room)).rejects.toThrow("NOT_ROOM_MEMBER");
+    expect(await appointments(3)).toEqual([]);
   });
 
   test("방마다 약속을 따로 잡고, 다른 방의 약속은 보이지 않는다", async () => {

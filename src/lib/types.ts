@@ -12,7 +12,6 @@ export type MatchStatus = {
   state: "idle" | "waiting" | "matched";
   waiting_count: number;
   room_id: string | null; // 진행 중인 방
-  last_room_id: string | null; // 해제된 최근 방
 };
 
 // save_profile에 보내고 get_my_profile에서 받는 JSON과 같은 모양
@@ -48,7 +47,7 @@ export type Message = {
   created_at: string;
 };
 
-export type Room = { id: string; closed: boolean; commonTastes: string[]; members: Member[] };
+export type Room = { id: string; commonTastes: string[]; members: Member[] };
 
 export type Settlement = {
   id: number;

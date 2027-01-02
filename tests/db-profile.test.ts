@@ -148,6 +148,17 @@ describe("권한", () => {
     await expect(as(1, "select try_match($1)", [uid(5)])).rejects.toThrow(/permission denied/);
   });
 
+  test("공통 취향은 네 명이 모두 고른 것만 보여준다", async () => {
+    await save(1, { taste_ids: [2, 1, 6, 11, 27] });
+    await save(2, { taste_ids: [2, 1, 6, 11, 28] });
+    await save(3, { taste_ids: [2, 1, 6, 12, 29] });
+    await save(4, { taste_ids: [2, 13, 14, 15, 30] });
+    const room = await openRoom();
+    expect(await as(1, "select id from common_tastes($1)", [room])).toEqual([{ id: 2 }]);
+    const [{ body }] = await as<{ body: string }>(1, "select body from messages");
+    expect(body).toMatch(/^공통 취향: 러닝!/);
+  });
+
   test("공통 취향은 그룹원에게만 보인다", async () => {
     const room = await openRoom();
     expect(await as(1, "select id from common_tastes($1)", [room])).toEqual(TASTES.map((id) => ({ id })));

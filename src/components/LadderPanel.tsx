@@ -18,14 +18,13 @@ type Props = {
   roomId: string;
   members: Member[];
   myId: string | null;
-  closed: boolean;
   game: LadderGame | null;
   playId: number | null; // 이 게임이면 내려가는 모습부터, 아니면 결과를 바로 보여준다
   onStarted: () => Promise<void>;
   onClose: () => void;
 };
 
-export function LadderPanel({ roomId, members, myId, closed, game, playId, onStarted, onClose }: Props) {
+export function LadderPanel({ roomId, members, myId, game, playId, onStarted, onClose }: Props) {
   const panelRef = useRef<HTMLElement>(null);
   const [items, setItems] = useState<string[]>([]);
   const [againId, setAgainId] = useState<number | null>(null); // "다시 하기"를 누른 게임. 새 게임이 오면 저절로 풀린다
@@ -61,7 +60,7 @@ export function LadderPanel({ roomId, members, myId, closed, game, playId, onSta
             names={names}
             myId={myId}
             animate={game.id === playId}
-            onAgain={closed ? undefined : () => setAgainId(game.id)}
+            onAgain={() => setAgainId(game.id)}
             onClose={onClose}
           />
         ) : (
