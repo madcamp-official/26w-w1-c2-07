@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import type {
   Appointment,
   AppointmentInput,
+  LadderGame,
   MatchStatus,
   Member,
   Message,
@@ -293,6 +294,46 @@ export function onSettlementChange(roomId: string, callback: () => void): () => 
       callback,
     )
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "settlement_shares" }, callback)
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") callback();
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+// 방에서 가장 최근에 한 사다리 타기. 한 적이 없으면 null
+export async function getLadder(roomId: string): Promise<LadderGame | null> {
+  const { data, error } = await supabase
+    .from("ladder_games")
+    .select("id, starter_id, players, missions, rungs")
+    .eq("room_id", roomId)
+    .order("id", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return (data as LadderGame[])[0] ?? null;
+}
+
+// items는 사다리 아래쪽에 적은 항목이다. 왼쪽부터 그룹원 수만큼 보내고 안 적은 칸은 빈 문자열로 둔다(통과가 된다).
+// 이름 자리는 시작할 때 섞이므로 화면의 이름 순서는 받아온 players로 다시 그린다.
+// seenId는 화면에서 마지막으로 본 게임의 id, 본 적이 없으면 null이다.
+// 그 사이 다른 사람이 시작했으면 새로 만들지 않는다. 어느 쪽이든 결과는 getLadder로 확인한다.
+export async function startLadder(roomId: string, items: string[], seenId: number | null): Promise<void> {
+  const { error } = await supabase.rpc("start_ladder", { p_room_id: roomId, p_items: items, p_seen_id: seenId });
+  if (error) throw new Error(error.message);
+}
+
+// 누군가(나 포함) 사다리 타기를 시작하면 알려준다.
+// 연결되기 전에 놓친 소식이 있을 수 있어 연결된 직후에도 한 번 호출한다.
+// 반환값을 호출하면 구독이 해제된다.
+export function onLadderStart(roomId: string, callback: () => void): () => void {
+  const channel = supabase
+    .channel(`ladder-${++channelCount}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "ladder_games", filter: `room_id=eq.${roomId}` },
+      callback,
+    )
     .subscribe((status) => {
       if (status === "SUBSCRIBED") callback();
     });

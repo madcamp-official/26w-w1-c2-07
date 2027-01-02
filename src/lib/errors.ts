@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   PAST_MEET_AT: "지난 시각으로는 약속을 잡을 수 없어요.",
   SETTLEMENT_EXISTS: "진행 중인 정산이 끝나면 새로 만들 수 있어요.",
   NOT_PAYER: "결제자만 입금을 확인할 수 있어요.",
+  NO_LADDER_ITEM: "걸릴 항목을 한 칸 이상 적어주세요.",
+  BAD_LADDER_ITEMS: "항목 수나 길이가 맞지 않아요. 새로고침한 뒤 10자 이내로 적어주세요.",
   NO_PROFILE: "프로필을 먼저 작성해주세요.",
   BAD_LOGIN_ID: "아이디는 영문 소문자와 숫자 4~20자로 입력해주세요.",
   "Invalid login credentials": "아이디 또는 비밀번호가 맞지 않아요.",

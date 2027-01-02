@@ -76,3 +76,12 @@ export type Appointment = {
 
 // date와 time은 <input type="date">와 <input type="time">의 값 그대로다. 예: "2027-01-05", "18:30"
 export type AppointmentInput = { date: string; time: string; place: string; memo: string };
+
+// 사다리 타기 한 판. 그룹원 모두 같은 값을 받는다. 누가 어떤 항목에 걸렸는지는 ladderPath로 구한다.
+export type LadderGame = {
+  id: number;
+  starter_id: string | null; // 시작한 사람이 계정을 삭제하면 null
+  players: string[]; // 세로줄 위쪽의 참여자 id. 왼쪽부터. 이름은 Room.members에서 찾는다.
+  missions: string[]; // 세로줄 아래쪽의 항목. 왼쪽부터. 적지 않은 칸은 "통과"
+  rungs: number[]; // 가로줄. 위부터, 값 n은 n번과 n+1번 세로줄(0부터)을 잇는다.
+};
