@@ -245,9 +245,9 @@ export function ChatRoom({ roomId }: { roomId: string }) {
                   {room.members.filter((member) => member.id !== myId).map((member) => (
                     <li key={member.id} className="flex items-center gap-3 rounded-xl bg-surface p-3">
                       <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full bg-brand-soft font-black text-brand">{Array.from(member.name)[0]}</span>
-                      <div>
-                        <p className="font-bold">{member.name}</p>
-                        <p className="text-xs text-muted">{member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 미입력"} · {member.school ?? "학교 미입력"}</p>
+                      <div className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
+                        <p className="shrink-0 font-bold">{member.name}</p>
+                        <p className="shrink-0 text-xs text-muted">{member.age}세 · {member.class_no}분반 · {member.mbti ?? "MBTI 미입력"} · {member.school ?? "학교 미입력"}</p>
                       </div>
                     </li>
                   ))}
