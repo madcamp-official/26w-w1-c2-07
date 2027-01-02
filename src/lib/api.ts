@@ -135,7 +135,7 @@ export function onMatched(callback: () => void): () => void {
 
 const RECENT_MESSAGES = 200;
 
-// 그룹원 2명 이상이 고른 취향의 이름
+// 그룹원 모두가 고른 취향의 이름
 export async function getCommonTastes(roomId: string): Promise<string[]> {
   const { data, error } = await supabase.rpc("common_tastes", { p_room_id: roomId });
   if (error) throw new Error(error.message);

@@ -30,26 +30,19 @@ export function LadderPanel({ roomId, members, myId, game, playId, onStarted, on
   const [againId, setAgainId] = useState<number | null>(null); // "다시 하기"를 누른 게임. 새 게임이 오면 저절로 풀린다
   const names = new Map(members.map((member) => [member.id, member.name]));
 
-  // 좁은 화면에서는 창이 채팅을 덮으므로 입력하던 키보드를 내린다. 넓은 화면에서는 쓰던 메시지를 이어 쓸 수 있다.
+  // 좁은 화면에서 게임이 시작되면 메뉴 패널로 이동한다.
   useEffect(() => {
-    if (!matchMedia("(min-width: 64rem)").matches) panelRef.current?.focus();
+    if (playId !== null && !matchMedia("(min-width: 64rem)").matches) panelRef.current?.focus();
   }, [playId]);
 
   return (
-    <aside
+    <section
       ref={panelRef}
       tabIndex={-1}
       aria-labelledby="ladder-title"
-      className="fixed inset-0 z-10 overflow-y-auto bg-white p-6 text-ink outline-none lg:static lg:w-[400px] lg:shrink-0 lg:border-l lg:border-line"
+      className="text-ink outline-none"
     >
-      <div className="mx-auto max-w-[352px]">
-        <button
-          type="button"
-          className="mb-4 h-9 rounded-xl border border-line px-8 text-[13px] font-bold text-brand"
-          onClick={onClose}
-        >
-          ← 그룹 채팅
-        </button>
+      <div>
         <h2 id="ladder-title" className="text-xl font-black">
           사다리 타기
         </h2>
@@ -75,7 +68,7 @@ export function LadderPanel({ roomId, members, myId, game, playId, onStarted, on
           />
         )}
       </div>
-    </aside>
+    </section>
   );
 }
 
@@ -284,7 +277,7 @@ function Board({ names, highlightedNames, items, children }: BoardProps) {
           {names.map((name, i) => (
             <span
               key={i}
-              className={`max-w-full truncate rounded-full px-3 text-xs leading-[22px] font-bold ${
+              className={`max-w-full truncate rounded-full px-1 text-xs leading-[22px] font-bold sm:px-2 ${
                 highlightedNames?.has(i) ? "bg-brand text-white" : ""
               }`}
             >

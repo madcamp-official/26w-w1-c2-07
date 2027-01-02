@@ -5,7 +5,9 @@ import type { Member, Message } from "@/lib/types";
 
 const NEAR_BOTTOM_PX = 80;
 const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
+
+const formatDate = new Intl.DateTimeFormat("ko-KR", { dateStyle: "long", timeZone: "Asia/Seoul" });
 
 type Props = { messages: Message[]; members: Member[]; myId: string | null };
 
@@ -33,30 +35,35 @@ export function MessageList({ messages, members, myId }: Props) {
       role="log"
       aria-label="대화"
       tabIndex={0}
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+      className="mt-3 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-lg py-2 focus-visible:outline-brand"
     >
-      {messages.map((message) => {
+      {messages.length === 0 && <p className="text-center text-sm text-muted">첫 메시지를 보내 보세요.</p>}
+      {messages.map((message, index) => {
+        const date = formatDate.format(new Date(message.created_at));
+        const previous = messages[index - 1];
+        const dateChanged = !previous || date !== formatDate.format(new Date(previous.created_at));
+        const dateLabel = date === formatDate.format(new Date()) ? "오늘" : date;
+        const mine = message.user_id !== null && message.user_id === myId;
+        const name = message.user_id ? names.get(message.user_id) ?? "그룹원" : "";
         if (message.user_id === null) {
           return (
-            <p key={message.id} className="self-center text-center text-sm text-gray-600">
-              {message.body}
-            </p>
+            <div key={message.id} className="grid justify-items-center gap-3 text-center">
+              {dateChanged && <span className="tag">{dateLabel}</span>}
+              <p className="text-xs text-muted">{message.body}</p>
+            </div>
           );
         }
-        const mine = message.user_id === myId;
         return (
-          <div key={message.id} className={`flex max-w-[80%] flex-col gap-1 ${mine ? "items-end self-end" : "self-start"}`}>
-            {!mine && <span className="text-sm font-medium">{names.get(message.user_id) ?? "그룹원"}</span>}
-            <p
-              className={`w-fit rounded-2xl px-4 py-2 whitespace-pre-wrap [overflow-wrap:anywhere] ${
-                mine ? "bg-gray-900 text-white" : "bg-gray-100"
-              }`}
-            >
-              {message.body}
-            </p>
-            <time dateTime={message.created_at} className="text-xs text-gray-600">
-              {formatTime(message.created_at)}
-            </time>
+          <div key={message.id} className="flex flex-col gap-2">
+            {dateChanged && <span className="tag self-center">{dateLabel}</span>}
+            <div className={`flex max-w-[82%] flex-col gap-1 ${mine ? "items-end self-end" : "self-start"}`}>
+              <p className="text-xs font-medium text-muted">
+                {name} · <time dateTime={message.created_at}>{formatTime(message.created_at)}</time>
+              </p>
+              <p className={`w-fit rounded-xl px-4 py-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] ${mine ? "bg-brand text-white" : "bg-brand-soft"}`}>
+                {message.body}
+              </p>
+            </div>
           </div>
         );
       })}
