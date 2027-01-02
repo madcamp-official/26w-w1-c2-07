@@ -8,6 +8,7 @@ import { cancelMatch, getCommonTastes, getMatchStatus, onMatched, requestMatch }
 import { errorText } from "@/lib/errors";
 import { isNoticeSeen, markNoticeSeen } from "@/lib/match-notice";
 import type { MatchStatus } from "@/lib/types";
+import { BalanceGame } from "./BalanceGame";
 import { MatchNotice } from "./MatchNotice";
 import { CAMP_NAME } from "./SiteFrame";
 
@@ -128,10 +129,10 @@ export function MatchPanel({ profileCard }: { profileCard: (waiting: boolean) =>
           {roomId && <Link href={`/rooms/${roomId}`} className="action">채팅 참여하기</Link>}
           {!status && error && <button type="button" className="action-outline" onClick={refresh}>다시 시도</button>}
         </section>
-        <section className="card grid min-h-[140px] content-center gap-1 bg-[#f0f5ff] md:min-h-[176px]">
+        {waiting ? <BalanceGame /> : <section className="card grid min-h-[140px] content-center gap-1 bg-[#f0f5ff] md:min-h-[176px]">
           <h2 className="text-lg font-black">{matched ? "그룹 채팅에서 첫 약속을 잡아보세요" : "매칭 대기 중에 밸런스 게임에 참여할 수 있어요"}</h2>
           <p className="text-sm text-muted">{matched ? "약속 제안, 정산, 미니게임을 함께 이용할 수 있어요." : "5초 안에 투표하면 선택지별 인원수를 볼 수 있어요."}</p>
-        </section>
+        </section>}
       </div>
       <div className="lg:col-start-1 lg:row-start-2">{profileCard(waiting)}</div>
       {noticeRoom && (
