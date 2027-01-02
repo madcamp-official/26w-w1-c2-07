@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "거위넷",
-  description: "취향이 맞는 캠프 참가자를 3~6명 그룹으로 묶어주는 서비스",
+  description: "취향이 맞는 캠프 참가자를 4명 그룹으로 묶어주는 서비스",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
