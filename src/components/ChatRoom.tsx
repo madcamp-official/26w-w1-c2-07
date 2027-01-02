@@ -174,11 +174,7 @@ export function ChatRoom({ roomId }: { roomId: string }) {
     <SiteFrame>
       <main className="site-width grid gap-5 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:pb-7 lg:pt-7">
         <div className="min-w-0">
-          {activePanel && activePanel !== "settlement" ? (
-            <button type="button" className="action-outline min-h-9 px-6 text-xs" onClick={() => openPanel(null)}>← 그룹 채팅</button>
-          ) : (
-            <Link href="/" className="action-outline min-h-9 px-6 text-xs">← 홈</Link>
-          )}
+          <Link href="/" className="action-outline min-h-9 px-6 text-xs">← 홈</Link>
           <h1 className="mt-1 text-3xl font-black md:text-[38px]">거위넷 모임</h1>
           {taste && <p className="mt-3 text-sm text-muted">공통 취향 <span className="tag ml-2">{taste}</span></p>}
 
