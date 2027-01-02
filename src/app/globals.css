@@ -8,6 +8,13 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* Figma 색상 */
+  --color-brand: #2046d9;
+  --color-brand-line: #b7c5f6;
+  --color-brand-soft: #ecf1ff;
+  --color-ink: #13264b;
+  --color-muted: #4b5d79;
+  --color-line: #dbe2ef;
 }
 
 body {

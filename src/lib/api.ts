@@ -1,4 +1,5 @@
 import { toLoginEmail } from "./login-id";
+import { clearLadderSeen } from "./ladder-notice";
 import { clearNotice } from "./match-notice";
 import { supabase } from "./supabase";
 import type {
@@ -36,6 +37,7 @@ export async function signIn(loginId: string, password: string): Promise<void> {
 
 export async function signOut(): Promise<void> {
   clearNotice();
+  clearLadderSeen();
   const { error } = await supabase.auth.signOut({ scope: "local" }); // 이 기기에서만 로그아웃
   if (error) throw new Error(error.message);
 }
